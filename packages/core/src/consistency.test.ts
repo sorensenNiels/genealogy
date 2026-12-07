@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { consistencyIssues, wholeYears, type ConsistencyPerson } from "./consistency.js";
 
-const RULES = { minParentAge: 12, maxMotherAge: 55, minMarriageAge: 14 };
+const RULES = {
+  minParentAge: 12,
+  maxMotherAge: 55,
+  minMarriageAge: 14,
+  minBirthSpacingMonths: 8,
+  checkPatronymics: true,
+};
 
 /** "1850-03-01" as an exact date; "1850" as the whole year; "abt 1850" with no bounds. */
 function day(text: string | null) {
@@ -30,7 +36,20 @@ function person(
   };
 }
 
-const none = { events: [], unions: [], parents: [], children: [] };
+const none = { events: [], unions: [], parents: [], children: [], siblings: [] };
+
+/** A sibling, `sameMother` or not. */
+const sibling = (
+  id: string,
+  sameMother: boolean,
+  dates: { birth?: string; death?: string } = {},
+) => ({ ...person(id, "M", dates), sameMother });
+
+/** The input for one person with just a gender, a surname and a birth. */
+const named = (gender: string, surname: string, birth: string) => ({
+  ...none,
+  person: { ...person("p", gender, { birth }), surname },
+});
 
 describe("wholeYears", () => {
   it("counts a year only once the day has come round", () => {
@@ -191,5 +210,112 @@ describe("consistencyIssues", () => {
         { ...RULES, minParentAge: 0 },
       ),
     ).toEqual([]);
+  });
+
+  it("flags a marriage after the partner died", () => {
+    const partner = { id: "q", given: "Q", surname: "", death: day("1870-03-01"), burial: null };
+    expect(
+      consistencyIssues(
+        {
+          ...none,
+          person: person("p", "M", { birth: "1840" }),
+          unions: [{ startDate: day("1871"), partner }],
+        },
+        RULES,
+      ),
+    ).toEqual([
+      { kind: "marriedAfterPartnerDied", relative: { id: "q", given: "Q", surname: "" } },
+    ]);
+  });
+
+  describe("siblings", () => {
+    it("flags two births to one mother too close together", () => {
+      expect(
+        consistencyIssues(
+          {
+            ...none,
+            person: person("p", "F", { birth: "1850-03-01", death: "1900" }),
+            siblings: [sibling("s", true, { birth: "1850-09-01", death: "1900" })],
+          },
+          RULES,
+        ),
+      ).toEqual([
+        { kind: "birthsTooClose", months: 6, relative: { id: "s", given: "s", surname: "" } },
+      ]);
+    });
+
+    it("leaves twins, other mothers and vague dates alone", () => {
+      for (const [birth, sameMother] of [
+        ["1850-03-02", true], // twins, a day apart
+        ["1850-09-01", false], // only the father in common
+        ["1850", true], // could be any day of 1850
+      ] as const) {
+        expect(
+          consistencyIssues(
+            {
+              ...none,
+              person: person("p", "F", { birth: "1850-03-01", death: "1900" }),
+              siblings: [sibling("s", sameMother, { birth, death: "1900" })],
+            },
+            RULES,
+          ),
+        ).toEqual([]);
+      }
+    });
+
+    it("flags a sibling of the same name while both lived, from either side", () => {
+      const older = { ...person("older", "M", { birth: "1850-01-01" }), given: "Jens Peter" };
+      const younger = {
+        ...person("younger", "M", { birth: "1853-01-01" }),
+        given: "jens  peter",
+      };
+      expect(
+        consistencyIssues(
+          { ...none, person: older, siblings: [{ ...younger, sameMother: false }] },
+          RULES,
+        ),
+      ).toMatchObject([{ kind: "sameNameAsSibling", relative: { id: "younger" } }]);
+      expect(
+        consistencyIssues(
+          { ...none, person: younger, siblings: [{ ...older, sameMother: false }] },
+          RULES,
+        ),
+      ).toMatchObject([{ kind: "sameNameAsSibling", relative: { id: "older" } }]);
+    });
+
+    it("lets a child be named after a sibling who had died", () => {
+      const older = { ...person("older", "M", { birth: "1850", death: "1851" }), given: "Jens" };
+      const younger = { ...person("younger", "M", { birth: "1852" }), given: "Jens" };
+      expect(
+        consistencyIssues(
+          { ...none, person: younger, siblings: [{ ...older, sameMother: true }] },
+          RULES,
+        ),
+      ).toEqual([]);
+    });
+  });
+
+  describe("patronymics", () => {
+    it("flags a daughter's name on a man at any date", () => {
+      expect(consistencyIssues(named("M", "Sørensdatter", "1900"), RULES)).toEqual([
+        { kind: "femalePatronymic", word: "Sørensdatter" },
+      ]);
+    });
+
+    it("flags a son's name on a woman only before 1800", () => {
+      expect(consistencyIssues(named("F", "Ane Pedersen", "1780"), RULES)).toEqual([
+        { kind: "malePatronymic", word: "Pedersen" },
+      ]);
+      expect(consistencyIssues(named("F", "Pedersen", "1850"), RULES)).toEqual([]);
+      expect(consistencyIssues(named("F", "Pedersen", "abt 1780"), RULES)).toEqual([]);
+    });
+
+    it("ignores names that only look like an ending, and can be turned off", () => {
+      expect(consistencyIssues(named("M", "Sen", "1900"), RULES)).toEqual([]);
+      expect(consistencyIssues(named("M", "Datter", "1900"), RULES)).toEqual([]);
+      expect(
+        consistencyIssues(named("M", "Hansdatter", "1900"), { ...RULES, checkPatronymics: false }),
+      ).toEqual([]);
+    });
   });
 });

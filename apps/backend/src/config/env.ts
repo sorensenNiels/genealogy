@@ -41,7 +41,7 @@ const envSchema = z.object({
   RESTORE_MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(524_288_000), // 500MB
 
   // Both optional and unset by default: Immich (see "Photos & albums via
-  // Immich" in FEATURES.md) is optional infrastructure on its own server, so
+  // Immich" in docs/FEATURES.md) is optional infrastructure on its own server, so
   // the app must boot and run fine without it. Photo and album features
   // turn themselves off instead — see `ImmichService.status` — rather than
   // the app refusing to start over a missing key the way it would for,

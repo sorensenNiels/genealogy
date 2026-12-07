@@ -649,7 +649,7 @@ export const appSettings = pgTable("app_settings", {
 
 /**
  * Links a genealogy person to an Immich "Person" (a face-clustering result —
- * see "Photos & albums via Immich" in FEATURES.md). Many Immich person ids
+ * see "Photos & albums via Immich" in docs/FEATURES.md). Many Immich person ids
  * can map to one genealogy person — the same real person photographed
  * decades apart plausibly lands in two separate face clusters — but
  * `immichPersonId` is unique on its own: one face cluster represents at most

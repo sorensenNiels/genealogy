@@ -109,7 +109,8 @@ export class IntegrityService {
    * The consistency rules over the whole tree, in a handful of bulk reads.
    * Each person is checked against their own facts and their birth parents
    * — not their children too, which would report every parent/child pair
-   * twice (the person page shows both sides).
+   * twice (the person page shows both sides). For the same reason each
+   * pair of siblings is checked once, from the one with the lower id.
    */
   async findConsistencyIssues(): Promise<PersonConsistencyIssues[]> {
     const [settings, people, events, unionRows, parentEdges] = await Promise.all([
@@ -150,13 +151,29 @@ export class IntegrityService {
       }
     }
     const parentsOf = new Map<string, ConsistencyPerson[]>();
+    const childrenOf = new Map<string, string[]>();
     for (const edge of parentEdges) {
       const parent = byId.get(edge.parentId);
       if (!parent || !isBirthParentage(edge.parentage)) continue;
       const list = parentsOf.get(edge.childId) ?? [];
       list.push(parent);
       parentsOf.set(edge.childId, list);
+      const children = childrenOf.get(edge.parentId) ?? [];
+      children.push(edge.childId);
+      childrenOf.set(edge.parentId, children);
     }
+    const siblingsOf = (person: ConsistencyPerson) => {
+      const siblings = new Map<string, ConsistencyPerson & { sameMother: boolean }>();
+      for (const parent of parentsOf.get(person.id) ?? []) {
+        for (const siblingId of childrenOf.get(parent.id) ?? []) {
+          const sibling = byId.get(siblingId);
+          if (!sibling || siblingId <= person.id) continue;
+          const sameMother = parent.gender === "F" || siblings.get(siblingId)?.sameMother === true;
+          siblings.set(siblingId, { ...sibling, sameMother });
+        }
+      }
+      return [...siblings.values()];
+    };
 
     return people.flatMap((person) => {
       const issues = consistencyIssues(
@@ -169,6 +186,7 @@ export class IntegrityService {
           })),
           parents: parentsOf.get(person.id) ?? [],
           children: [],
+          siblings: siblingsOf(person),
         },
         settings,
       );

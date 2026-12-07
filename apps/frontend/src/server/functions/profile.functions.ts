@@ -21,7 +21,7 @@ export const getMyProfile = createServerFn({ method: "GET" }).handler(() =>
 /**
  * Used from `__root.tsx`'s `beforeLoad`, once a session is confirmed present,
  * to pick the language SSR renders the very first HTML byte in — see
- * "Internationalization" in FEATURES.md for why this can't wait for a
+ * "Internationalization" in docs/FEATURES.md for why this can't wait for a
  * client-side correction pass the way dark mode's placeholder-then-fix
  * `use-theme.ts` hook does. Also refreshes the `lang` cookie so the
  * error-translation link (a separate module, no route context of its own)

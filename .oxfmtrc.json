@@ -17,6 +17,8 @@
     "**/routeTree.gen.ts",
     "**/drizzle/**",
     "pnpm-lock.yaml",
-    "packages/ui/src/components/ui/**"
+    "packages/ui/src/components/ui/**",
+    ".claude/skills/**",
+    "skills-lock.json"
   ]
 }

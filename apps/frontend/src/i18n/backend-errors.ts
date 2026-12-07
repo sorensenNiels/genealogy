@@ -2,7 +2,7 @@ import type { SupportedLanguage } from "./create-i18n-instance";
 
 /**
  * apps/backend is English-only by design (see "Internationalization" in
- * FEATURES.md) — every `BadRequestException`/`NotFoundException`/etc.
+ * docs/FEATURES.md) — every `BadRequestException`/`NotFoundException`/etc.
  * message it throws is a plain English sentence, and always will be. This
  * is the one place those get translated, applied centrally by
  * `trpc-error-translation-link.ts` rather than touching any of the ~30

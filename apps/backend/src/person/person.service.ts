@@ -3,6 +3,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 
 import {
+  isBirthParentage,
   nameSearchWords,
   namesMatchSearch,
   personGroupKey,
@@ -233,7 +234,11 @@ export interface RelativesResult {
   /** With the link's parentage — the consistency checks only read a birth child's dates against the parent's. */
   children: (PersonWithVitals & { parentage: Parentage })[];
   /** Anyone sharing at least one of this person's own parents; `half` when each has a recorded parent the other doesn't. */
-  siblings: (PersonWithVitals & { half: boolean })[];
+  siblings: (PersonWithVitals & {
+    half: boolean;
+    /** The parents both are birth children of (`isBirthParentage`) — what the sibling consistency checks read. */
+    sharedBirthParentIds: string[];
+  })[];
   // The rest are worked out from marriages rather than recorded as edges —
   // empty unless asked for (`RelativesOptions`). Nobody already in a list
   // above, or an earlier list here, is repeated.
@@ -1298,6 +1303,20 @@ export class PersonService {
       }),
     );
 
+    const ownBirthParents = parentEdges
+      .filter((edge) => isBirthParentage(edge.parentage))
+      .map((edge) => edge.personId);
+    const sharedBirthParents = new Map(
+      siblingIds.map((siblingId, index) => {
+        const theirs = new Set(
+          siblingParents[index]!.filter((edge) => isBirthParentage(edge.parentage)).map(
+            (edge) => edge.personId,
+          ),
+        );
+        return [siblingId, ownBirthParents.filter((parentId) => theirs.has(parentId))];
+      }),
+    );
+
     const derived = await this.derivedRelatives(id, options, {
       parentIds,
       spouseIds,
@@ -1326,7 +1345,15 @@ export class PersonService {
       }),
       siblings: siblingIds.flatMap((siblingId) => {
         const row = byId.get(siblingId);
-        return row ? [{ ...row, half: halfSiblingIds.has(siblingId) }] : [];
+        return row
+          ? [
+              {
+                ...row,
+                half: halfSiblingIds.has(siblingId),
+                sharedBirthParentIds: sharedBirthParents.get(siblingId) ?? [],
+              },
+            ]
+          : [];
       }),
       stepParents: toRows(derived.stepParents),
       stepSiblings: toRows(derived.stepSiblings),

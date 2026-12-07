@@ -21,6 +21,10 @@ export interface ConsistencyRules {
   maxMotherAge: number;
   /** Youngest a person can plausibly marry. */
   minMarriageAge: number;
+  /** Fewest months between two births to one mother (twins aside). */
+  minBirthSpacingMonths: number;
+  /** Whether a patronymic that names the other sex ("-datter" on a man) is flagged. */
+  checkPatronymics: boolean;
 }
 
 export interface ConsistencyPerson {
@@ -39,12 +43,22 @@ export interface ConsistencyInput {
   events: ReadonlyArray<{ eventType: string; date: HistoricalDate | null }>;
   unions: ReadonlyArray<{
     startDate: HistoricalDate | null;
-    partner: { id: string; given: string; surname: string } | null;
+    /** With their death and burial when known, for "married after the partner died". */
+    partner:
+      | (ConsistencyRelative & { death?: HistoricalDate | null; burial?: HistoricalDate | null })
+      | null;
   }>;
   /** Birth parents only (`isBirthParentage`) — an adoptive or step-parent's age says nothing about a birth. */
   parents: readonly ConsistencyPerson[];
   /** The person's birth children; leave empty to check only the person as a child (the tree-wide report does, so a pair isn't reported twice). */
   children: readonly ConsistencyPerson[];
+  /**
+   * Anyone sharing a birth parent with the person, `sameMother` when that
+   * includes a birth mother — the birth-spacing check needs one mother,
+   * the same-name check any shared parent. The sibling checks read the same
+   * from either side, so the tree-wide report passes each pair once.
+   */
+  siblings: ReadonlyArray<ConsistencyPerson & { sameMother: boolean }>;
 }
 
 export interface ConsistencyRelative {
@@ -67,7 +81,16 @@ export type ConsistencyIssue =
   /** As the parent: this person was at most `age` when `relative` was born. */
   | { kind: "childWhileTooYoung"; age: number; relative: ConsistencyRelative }
   | { kind: "childWhileTooOld"; age: number; relative: ConsistencyRelative }
-  | { kind: "childAfterDeath"; relative: ConsistencyRelative };
+  | { kind: "childAfterDeath"; relative: ConsistencyRelative }
+  | { kind: "marriedAfterPartnerDied"; relative: ConsistencyRelative }
+  /** Born at most `months` apart from a child of the same mother, and not as twins. */
+  | { kind: "birthsTooClose"; months: number; relative: ConsistencyRelative }
+  /** The same given name as a sibling, with both alive at once by what's recorded. */
+  | { kind: "sameNameAsSibling"; relative: ConsistencyRelative }
+  /** Recorded as male, but `word` is a daughter's patronymic ("Sørensdatter"). */
+  | { kind: "femalePatronymic"; word: string }
+  /** Recorded as female and born before 1800, but `word` is a son's patronymic ("Sørensen"). */
+  | { kind: "malePatronymic"; word: string };
 
 export type ConsistencyIssueKind = ConsistencyIssue["kind"];
 
@@ -91,6 +114,19 @@ const latestOf = (date: HistoricalDate | null) => date?.latest ?? date?.earliest
 export function wholeYears(from: string, to: string): number {
   const years = Number(to.slice(0, 4)) - Number(from.slice(0, 4));
   return to.slice(5) < from.slice(5) ? years - 1 : years;
+}
+
+/** Whole months from one ISO day to another. */
+function wholeMonths(from: string, to: string): number {
+  const months =
+    (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 +
+    (Number(to.slice(5, 7)) - Number(from.slice(5, 7)));
+  return to.slice(8) < from.slice(8) ? months - 1 : months;
+}
+
+/** Days from one ISO day to another. */
+function daysBetween(from: string, to: string): number {
+  return (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
 }
 
 /** An ISO day `years` later — for a father's death, plus the months a birth can follow it. */
@@ -120,6 +156,81 @@ function certainlyBefore(a: HistoricalDate | null, b: HistoricalDate | null): bo
   const end = latestOf(a);
   const start = earliestOf(b);
   return end !== null && start !== null && end < start;
+}
+
+/**
+ * Twins can be born a day or two apart, rarely more; two births at least
+ * this many days apart are certainly two pregnancies.
+ */
+const TWIN_DAYS = 14;
+
+/**
+ * The most months two births can be apart, when they are certainly two
+ * pregnancies — else null. Tried both ways round, since vague dates don't
+ * always say which child came first.
+ */
+function separateBirthsWithin(a: HistoricalDate | null, b: HistoricalDate | null): number | null {
+  for (const [first, second] of [
+    [a, b],
+    [b, a],
+  ] as const) {
+    const firstEarliest = earliestOf(first);
+    const firstLatest = latestOf(first);
+    const secondEarliest = earliestOf(second);
+    const secondLatest = latestOf(second);
+    if (!firstEarliest || !firstLatest || !secondEarliest || !secondLatest) return null;
+    if (daysBetween(firstLatest, secondEarliest) >= TWIN_DAYS) {
+      return wholeMonths(firstEarliest, secondLatest);
+    }
+  }
+  return null;
+}
+
+/** The given name as compared for siblings: case and spacing aside. */
+function givenKey(given: string): string {
+  return given.trim().toLocaleLowerCase("da").replace(/\s+/g, " ");
+}
+
+/**
+ * Whether `older` was certainly born first and, by what's recorded, was
+ * still alive when `younger` was born: no death or burial at all, or one
+ * certainly after the birth. Families reused a dead child's name (a
+ * necronym), so this usually means the death is missing — or one person
+ * was entered twice.
+ */
+function bothAlive(older: ConsistencyPerson, younger: ConsistencyPerson): boolean {
+  if (!certainlyBefore(older.birth, younger.birth)) return false;
+  const end = older.death ?? older.burial;
+  return end === null || certainlyBefore(younger.birth, end);
+}
+
+/*
+ * Scandinavian patronymics: "Sørensdatter" is "Søren's daughter",
+ * "Sørensen" "Søren's son". Only whole words with something before the
+ * ending count, so "Datter" or "Sen" alone don't.
+ */
+const DAUGHTER_ENDING = /^\p{L}{2,}(datter|dotter|dóttir|dottir)$/iu;
+const SON_ENDING = /^\p{L}{2,}(sen|søn|sson)$/iu;
+/**
+ * A daughter's patronymic never became a fixed surname, so it says "female"
+ * at any date. A son's did — after the 1828 name law, slowly — and a woman
+ * recorded under a married name is a "-sen" too, so a woman is only flagged
+ * when born certainly before 1800.
+ */
+const FIXED_SURNAMES_FROM = "1800-01-01";
+
+function patronymicIssue(person: ConsistencyPerson): ConsistencyIssue | null {
+  const words = person.surname.split(/[\s-]+/).filter(Boolean);
+  if (person.gender === "M") {
+    const word = words.find((candidate) => DAUGHTER_ENDING.test(candidate));
+    return word ? { kind: "femalePatronymic", word } : null;
+  }
+  const born = latestOf(person.birth);
+  if (person.gender === "F" && born !== null && born < FIXED_SURNAMES_FROM) {
+    const word = words.find((candidate) => SON_ENDING.test(candidate));
+    return word ? { kind: "malePatronymic", word } : null;
+  }
+  return null;
 }
 
 const ref = (person: ConsistencyRelative): ConsistencyRelative => ({
@@ -183,7 +294,18 @@ export function consistencyIssues(
     }
   }
 
+  if (rules.checkPatronymics) {
+    const issue = patronymicIssue(person);
+    if (issue) issues.push(issue);
+  }
+
   for (const union of input.unions) {
+    if (
+      union.partner &&
+      certainlyBefore(union.partner.death ?? union.partner.burial ?? null, union.startDate)
+    ) {
+      issues.push({ kind: "marriedAfterPartnerDied", relative: ref(union.partner) });
+    }
     if (certainlyBefore(union.startDate, person.birth)) {
       issues.push({ kind: "eventBeforeBirth", eventType: "marriage" });
       continue;
@@ -224,6 +346,25 @@ export function consistencyIssues(
       else if (found.kind === "tooOld")
         issues.push({ kind: "childWhileTooOld", age: found.age!, relative });
       else issues.push({ kind: "childAfterDeath", relative });
+    }
+  }
+
+  for (const sibling of input.siblings) {
+    if (sibling.id === person.id) continue;
+    const relative = ref(sibling);
+    if (sibling.sameMother && rules.minBirthSpacingMonths > 0) {
+      const months = separateBirthsWithin(person.birth, sibling.birth);
+      if (months !== null && months < rules.minBirthSpacingMonths) {
+        issues.push({ kind: "birthsTooClose", months, relative });
+      }
+    }
+    const given = givenKey(person.given);
+    if (
+      given !== "" &&
+      given === givenKey(sibling.given) &&
+      (bothAlive(person, sibling) || bothAlive(sibling, person))
+    ) {
+      issues.push({ kind: "sameNameAsSibling", relative });
     }
   }
 

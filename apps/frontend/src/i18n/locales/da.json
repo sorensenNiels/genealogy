@@ -611,7 +611,9 @@
       "minParentAge": "Yngste forælder (år)",
       "maxMotherAge": "Ældste mor (år)",
       "minMarriageAge": "Yngste ved vielse (år)",
-      "consistencyHelp": "Oplysninger uden for disse grænser markeres på personsiden (for redaktører) og i Værktøjer → Dataintegritet — en forælder yngre end dette ved et barns fødsel, en mor ældre, en vielse yngre. Død før fødsel, begivenheder efter en begravelse og et barn født efter moderens død markeres altid. 0 slår en grænse fra."
+      "minBirthSpacingMonths": "Færrest måneder mellem fødsler",
+      "checkPatronymics": "Markér patronymer, der hører til det andet køn (“-datter” på en mand)",
+      "consistencyHelp": "Oplysninger uden for disse grænser markeres på personsiden (for redaktører) og i Værktøjer → Dataintegritet — en forælder yngre end dette ved et barns fødsel, en mor ældre, en vielse yngre, to fødsler hos samme mor tættere end dette (tvillinger undtaget). Død før fødsel, begivenheder efter en begravelse og et barn født efter moderens død markeres altid. 0 slår en grænse fra."
     },
     "records": {
       "title": "Kilder",
@@ -1708,6 +1710,11 @@
     "bornLongAfterFatherDied": "Født mere end et år efter faderen <person>{{name}}</person> døde.",
     "childWhileTooYoung": "Var højst {{age}} år, da <person>{{name}}</person> blev født.",
     "childWhileTooOld": "Var mindst {{age}} år, da <person>{{name}}</person> blev født.",
-    "childAfterDeath": "<person>{{name}}</person> blev født efter dette dødsfald."
+    "childAfterDeath": "<person>{{name}}</person> blev født efter dette dødsfald.",
+    "marriedAfterPartnerDied": "Gift med <person>{{name}}</person> efter vedkommendes død.",
+    "birthsTooClose": "Født højst {{months}} måneder fra <person>{{name}}</person>, et barn af samme mor — for tæt til to fødsler.",
+    "sameNameAsSibling": "Har samme navn som søskende <person>{{name}}</person>, og begge levede samtidig efter det registrerede — et dødsfald mangler måske (et barn opkaldt efter en afdød søskende), eller det er én person indtastet to gange.",
+    "femalePatronymic": "Registreret som mand, men “{{word}}” er et datternavn.",
+    "malePatronymic": "Registreret som kvinde og født før 1800, hvor “{{word}}” ville være et sønnenavn."
   }
 }

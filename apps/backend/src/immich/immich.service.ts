@@ -1332,7 +1332,7 @@ export class ImmichService {
    * Every Immich person linked to this genealogy person, resolved to
    * name/hidden status. A link whose Immich person was since deleted or
    * merged away is silently dropped rather than surfaced as an error — see
-   * "browse and link only" in FEATURES.md: a dangling link should degrade
+   * "browse and link only" in docs/FEATURES.md: a dangling link should degrade
    * gracefully, not break the page.
    */
   async linkedPeople(personId: string): Promise<LinkedImmichPerson[]> {

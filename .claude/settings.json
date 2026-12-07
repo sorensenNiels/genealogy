@@ -1,13 +1,17 @@
 {
   "permissions": {
     "allow": [
-      "Bash(rm .devcontainer/docker-compose.yml && ls .devcontainer/)",
       "Bash(pnpm check)",
       "Bash(pnpm test)",
       "Bash(pnpm lint)",
       "Bash(pnpm typecheck)",
       "Bash(pnpm format:check)",
       "Bash(pnpm build)",
+      "Bash(pnpm --filter * test *)",
+      "Bash(pnpm --filter * test)",
+      "Bash(pnpm --filter * typecheck)",
+      "Bash(pnpm --filter * build)",
+      "Bash(pnpm view *)",
       "Bash(make check)",
       "Bash(make test)",
       "Bash(make lint)",
@@ -16,18 +20,61 @@
       "Bash(make help)",
       "Bash(make db-status)",
       "Bash(make db-logs)",
-      "Bash(npm view *)",
-      "WebFetch(domain:www.npmjs.com)"
+      "Bash(git status *)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git diff)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git ls-files *)",
+      "Bash(curl -s https://api.github.com/*)",
+      "WebFetch(domain:www.npmjs.com)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:api.github.com)"
+    ],
+    "ask": [
+      "Bash(make db-reset *)",
+      "Bash(make db-reset)",
+      "Bash(docker compose down -v *)",
+      "Bash(docker compose down -v)",
+      "Bash(docker compose down --volumes *)",
+      "Bash(docker compose down --volumes)",
+      "Bash(docker volume rm *)",
+      "Bash(docker volume prune *)"
     ],
     "additionalDirectories": ["/workspaces/genealogy/.devcontainer"]
   },
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/pre-bash-guard.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/post-route-placeholder.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "bash .claude/hooks/stop-check-gate.sh",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-check-gate.sh",
             "timeout": 300,
             "statusMessage": "Running pnpm check && pnpm test (check gate)…"
           }

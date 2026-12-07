@@ -10,13 +10,15 @@ import type {
   PersonEventRow,
   PersonRow,
   RelativesResult,
+  SiblingRow,
   UnionRow,
 } from "./-types";
 
 /**
  * Facts on this page that can't all be true (`consistencyIssues`) — a
  * death before the birth, a mother aged 9 — checked against the person's
- * birth parents and birth children, under Settings → Person page's limits.
+ * birth parents, birth children and birth siblings, under Settings →
+ * Person page's limits.
  * Editors only, and only when there's something to say: a Viewer can't fix
  * it, and doesn't see a living person's dates anyway.
  */
@@ -27,6 +29,7 @@ export function ConsistencyWarnings({
   spouses,
   parents,
   personChildren,
+  siblings,
   options,
 }: {
   person: PersonRow;
@@ -35,10 +38,16 @@ export function ConsistencyWarnings({
   spouses: PersonRow[];
   parents: ParentRow[];
   personChildren: RelativesResult["children"];
+  siblings: SiblingRow[];
   options: ConfigurableOptionRow[];
 }) {
   const { t } = useTranslation();
   const settings = usePersonSettings();
+  const birthMotherIds = new Set(
+    parents
+      .filter((parent) => parent.gender === "F" && isBirthParentage(parent.parentage))
+      .map((parent) => parent.id),
+  );
   const issues = consistencyIssues(
     {
       person,
@@ -54,6 +63,12 @@ export function ConsistencyWarnings({
         }),
       parents: parents.filter((parent) => isBirthParentage(parent.parentage)),
       children: personChildren.filter((child) => isBirthParentage(child.parentage)),
+      siblings: siblings
+        .filter((sibling) => sibling.sharedBirthParentIds.length > 0)
+        .map((sibling) => ({
+          ...sibling,
+          sameMother: sibling.sharedBirthParentIds.some((parentId) => birthMotherIds.has(parentId)),
+        })),
     },
     settings,
   );

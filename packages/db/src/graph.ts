@@ -539,7 +539,7 @@ export interface TreeGraph {
  * the tree view: ancestors up to `ancestorGenerations`, descendants down to
  * `descendantGenerations`, and the spouses of everyone collected (so a couple
  * who are both blood relatives, or where only one side is, still render next
- * to each other) — see FEATURES.md's "Tree & visualization" entry.
+ * to each other) — see docs/FEATURES.md's "Tree & visualization" entry.
  *
  * Walks one generation at a time in JS via `parentsOf`/`childrenOf` rather
  * than a single variable-length Cypher `MATCH ... -[:PARENT_OF*1..N]->`,

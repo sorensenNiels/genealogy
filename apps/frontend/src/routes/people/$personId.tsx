@@ -273,6 +273,7 @@ function PersonDetailRoute() {
             spouses={spouses}
             parents={parents}
             personChildren={children}
+            siblings={siblings}
             options={options.data ?? []}
           />
         )}

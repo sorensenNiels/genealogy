@@ -1,11 +1,23 @@
 # Changelog
 
-What shipped, and when, newest first. [FEATURES.md](FEATURES.md) describes
+What shipped, and when, newest first. [FEATURES.md](docs/FEATURES.md) describes
 each feature as it stands today; this file records when it arrived or
-changed. Planned work is in [ROADMAP.md](ROADMAP.md).
+changed. Planned work is in [ROADMAP.md](docs/ROADMAP.md), ideas in
+[IDEAS.md](docs/IDEAS.md).
 
 The app has no releases yet, so entries are grouped by date. When something
-ships, add it under today's date and update FEATURES.md in the same change.
+ships, add it under today's date and update docs/FEATURES.md in the same change.
+
+## 2026-10-31
+
+### Added
+
+- More consistency warnings: two children of one mother born closer than
+  Settings → Person's "fewest months between births" (8 by default, twins
+  aside); a daughter's patronymic ("-datter") on a man, or a son's ("-sen")
+  on a woman born before 1800; a sibling with the same given name while both
+  were alive by what's recorded (a missing death, or one person entered
+  twice); and a marriage after the partner's death.
 
 ## 2026-10-11
 

@@ -21,7 +21,7 @@ import { ImmichPersonPicker } from "./-immich-person-picker";
 
 /**
  * A person's linked-face photo grid — see "Photos & albums via Immich" in
- * FEATURES.md. Not part of `$personId.tsx` itself despite every other
+ * docs/FEATURES.md. Not part of `$personId.tsx` itself despite every other
  * section of that page living there: that file is already large, and this
  * one is fully self-contained (its own data, its own dialog). The leading
  * `-` keeps TanStack Start's file-based router from treating it as a route.

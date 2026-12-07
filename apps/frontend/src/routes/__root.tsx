@@ -73,7 +73,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   // server function (not the browser authClient) so it also works during SSR.
   //
   // Also resolves the language SSR renders in — see "Internationalization"
-  // in FEATURES.md for why this can't wait for a client-side correction
+  // in docs/FEATURES.md for why this can't wait for a client-side correction
   // pass the way dark mode's `use-theme.ts` placeholder-then-fix hook does:
   // translated text flashing from English to Danish after hydration would
   // be far more jarring than a one-frame icon flip.

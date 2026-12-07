@@ -43,7 +43,7 @@ function Login() {
         if (result.error) {
           // better-auth's own error text — a separate auth flow from the
           // tRPC error-translation link, so it stays English for now; see
-          // "Internationalization" in FEATURES.md for what's in scope.
+          // "Internationalization" in docs/FEATURES.md for what's in scope.
           setError(result.error.message ?? t("login.somethingWentWrong"));
           return;
         }

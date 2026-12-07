@@ -38,6 +38,8 @@ export function ConsistencyIssueText({
       values={{
         event,
         age: "age" in issue ? issue.age : undefined,
+        months: "months" in issue ? issue.months : undefined,
+        word: "word" in issue ? issue.word : undefined,
         name: relative ? formatName(relative) || t("tools.unnamed") : undefined,
       }}
       components={{

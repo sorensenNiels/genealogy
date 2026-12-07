@@ -61,7 +61,8 @@ stops the services when you're done.
   working in the dev container, tooling, troubleshooting.
 - [TECH_STACK.md](TECH_STACK.md) — what the stack is and why each piece was
   chosen.
-- [FEATURES.md](FEATURES.md) — what's built.
-- [ROADMAP.md](ROADMAP.md) — what's planned, and ideas not yet decided.
+- [docs/FEATURES.md](docs/FEATURES.md) — what's built.
+- [docs/ROADMAP.md](docs/ROADMAP.md) — what's planned.
+- [docs/IDEAS.md](docs/IDEAS.md) — ideas not yet decided on.
 - [CHANGELOG.md](CHANGELOG.md) — what shipped, and when.
 - [CLAUDE.md](CLAUDE.md) — working agreements for Claude Code in this repository.

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { personIdSchema } from "./person.js";
 
-/** The app's supported UI languages — see "Internationalization" in FEATURES.md. */
+/** The app's supported UI languages — see "Internationalization" in docs/FEATURES.md. */
 export const languageSchema = z.enum(["en", "da"]);
 export type Language = z.infer<typeof languageSchema>;
 

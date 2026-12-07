@@ -320,6 +320,7 @@ function PersonSettingsForm({ initial }: { initial: PersonSettings }) {
                 ["minParentAge", 30],
                 ["maxMotherAge", 80],
                 ["minMarriageAge", 30],
+                ["minBirthSpacingMonths", 24],
               ] as const
             ).map(([name, max]) => (
               <form.Field key={name} name={name}>
@@ -333,9 +334,9 @@ function PersonSettingsForm({ initial }: { initial: PersonSettings }) {
                       value={String(field.state.value)}
                       onBlur={field.handleBlur}
                       onChange={(event) => {
-                        const years = Number.parseInt(event.target.value, 10);
+                        const limit = Number.parseInt(event.target.value, 10);
                         field.handleChange(
-                          Number.isNaN(years) ? 0 : Math.min(max, Math.max(0, years)),
+                          Number.isNaN(limit) ? 0 : Math.min(max, Math.max(0, limit)),
                         );
                       }}
                     />
@@ -345,6 +346,13 @@ function PersonSettingsForm({ initial }: { initial: PersonSettings }) {
             ))}
           </div>
           <p className="text-sm text-muted-foreground">{t("settings.person.consistencyHelp")}</p>
+          <form.Field name="checkPatronymics">
+            {(field) => (
+              <Switch checked={field.state.value} onCheckedChange={field.handleChange}>
+                {t("settings.person.checkPatronymics")}
+              </Switch>
+            )}
+          </form.Field>
         </div>
       </SettingsGroup>
 

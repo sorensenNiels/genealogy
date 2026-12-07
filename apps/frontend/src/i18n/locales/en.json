@@ -611,7 +611,9 @@
       "minParentAge": "Youngest parent (years)",
       "maxMotherAge": "Oldest mother (years)",
       "minMarriageAge": "Youngest to marry (years)",
-      "consistencyHelp": "Facts outside these limits are flagged on the person page (for editors) and in Tools → Data integrity — a parent younger than this at a child's birth, a mother older, a marriage younger. Death before birth, events after a burial and a child born after the mother's death are always flagged. 0 turns a limit off."
+      "minBirthSpacingMonths": "Fewest months between births",
+      "checkPatronymics": "Flag patronymics that name the other sex (“-datter” on a man)",
+      "consistencyHelp": "Facts outside these limits are flagged on the person page (for editors) and in Tools → Data integrity — a parent younger than this at a child's birth, a mother older, a marriage younger, two births to one mother closer than this (twins aside). Death before birth, events after a burial and a child born after the mother's death are always flagged. 0 turns a limit off."
     },
     "records": {
       "title": "Records",
@@ -1708,6 +1710,11 @@
     "bornLongAfterFatherDied": "Born more than a year after father <person>{{name}}</person> died.",
     "childWhileTooYoung": "Was {{age}} at the most when <person>{{name}}</person> was born.",
     "childWhileTooOld": "Was at least {{age}} when <person>{{name}}</person> was born.",
-    "childAfterDeath": "<person>{{name}}</person> was born after this death."
+    "childAfterDeath": "<person>{{name}}</person> was born after this death.",
+    "marriedAfterPartnerDied": "Married <person>{{name}}</person> after their death.",
+    "birthsTooClose": "Born {{months}} months at the most from <person>{{name}}</person>, a child of the same mother — too close for two births.",
+    "sameNameAsSibling": "Has the same name as sibling <person>{{name}}</person>, and both were alive at once by what's recorded — a death may be missing (a child named after a sibling who died), or this is one person entered twice.",
+    "femalePatronymic": "Recorded as male, but “{{word}}” is a daughter's name.",
+    "malePatronymic": "Recorded as female and born before 1800, when “{{word}}” would be a son's name."
   }
 }

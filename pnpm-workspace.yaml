@@ -139,7 +139,7 @@ catalog:
   # actively maintained. Its one runtime dependency is normalize-wheel.
   react-easy-crop: 6.2.4
 
-  # --- i18n (see "Internationalization" in FEATURES.md) ---
+  # --- i18n (see "Internationalization" in docs/FEATURES.md) ---
   # Both checked before adding: i18next released 2026-09-03, react-i18next
   # released 2026-09-21 — actively maintained. No language-detector package:
   # the current language is account-preference-driven (see ProfileService),

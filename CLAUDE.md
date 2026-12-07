@@ -149,14 +149,11 @@ buys and what to watch for when extending it.
 ## Conventions that will bite you
 
 **Never let a route file be empty while `pnpm dev` runs.** TanStack Start's
-route generator watches `apps/frontend/src/routes/` and replaces any route
-file it sees empty with a placeholder ("Hello /…"). An edit that truncates
-then rewrites a file (a script's `open(path, "w")`, a shell `>` redirect) can
-hit that instant and lose the whole file — it happened to
-`people/$personId.tsx`. Write route files atomically: a temp file in the
-same folder with a `-` prefix (which the generator ignores), then rename it
-over the original. After bulk edits or `pnpm format`, check with
-`grep -rln 'Hello "/' apps/frontend/src/routes`.
+route generator replaces any route file it sees empty with a placeholder
+("Hello /…"), losing the content — it happened to `people/$personId.tsx`. Write
+route files atomically: a temp file in the same folder with a `-` prefix (which
+the generator ignores), then rename it over the original. The `add-route`
+skill has the details; a hook flags a placeholder as soon as one appears.
 
 **Every procedure is gated by role.** `protectedProcedure` is any signed-in
 member (reads, and their own notes/notifications/profile), `editorProcedure`
@@ -254,136 +251,87 @@ Concretely:
   files. Don't merge them: anything in `lib/env.ts` can end up in the client
   bundle, where `process` doesn't exist.
 
-**Adding a new piece of data to a page in `apps/frontend` is a two-step, not a
-one-step, change**: add or reuse the procedure on apps/backend, then add a
-matching `createServerFn` wrapper in `apps/frontend/src/server/functions/
-<domain>.functions.ts` (grouped by domain — `person`, `source`,
-`settings`, `immich`, `gedcom`, ...) that calls it through `trpcProxy` —
-queries use `{ method: "GET" }`, mutations `{ method: "POST" }`, and the
-`.validator()` should reuse a real Zod schema from `@genealogy/core` wherever
-one already exists rather than hand-rolling a new one. Call the server function
-from the route component with plain `useQuery`/`useMutation` — there is no
-`useTRPC()` hook in `apps/frontend`, and no shared typed router object the way
-`AppRouter` gives the backend; each server function is an independently
-imported function, grouped into files by domain purely as a convention.
-
-**A page that should open with its data loaded** gets a route `loader` that
-prefetches into the query cache: define the query once as a `queryOptions`
-factory in `apps/frontend/src/lib/queries.ts`, have the loader
-`await queryClient.prefetchQuery(...)` it (not `ensureQueryData` — that
-throws, bypassing the page's own inline error state), and have the component
-`useQuery` the same factory, so key and function can't drift apart. With
-preload-on-intent the data is usually fetched before the click. A list that
-pages, sorts or filters adds `placeholderData: keepPreviousData` so it doesn't
-empty in between. A small, near-certain edit (a toggle, mark-as-read, a role)
-uses `useOptimisticMutation` (`lib/optimistic.ts`) so the UI changes before
-the round trip and rolls back if the server refuses.
+**Wiring data into a page is a two-step change**: a procedure on
+apps/backend, then a matching `createServerFn` in
+`apps/frontend/src/server/functions/<domain>.functions.ts` that calls it
+through `trpcProxy`, used from the component with plain
+`useQuery`/`useMutation` (there is no `useTRPC()` hook in `apps/frontend`). A
+page that should open with its data loaded prefetches a `queryOptions` factory
+from `lib/queries.ts` in its route `loader` — `prefetchQuery`, never
+`ensureQueryData`, which throws past the page's own error state. The
+`add-page-data` skill has the full recipe.
 
 ## Recommending or adding a library
 
 Before suggesting a third-party package — in conversation or in code — check
-that it is actually maintained: look at its npm page for the last publish date
-and its repository for the last commit/release and how open issues/PRs are
-being handled. Say what you found (e.g. "last released 14 months ago, still
-getting patch releases" vs. "no commits in 8 years") rather than presenting the
-suggestion as settled fact. Treat a package with no meaningful activity in the
-last year or two as a real risk to name explicitly, not a detail to omit — this
-matters more than usual here because this codebase is written by an agent, so a
-plausible-sounding but abandoned dependency can otherwise slip in unchallenged
-(this is why `react-family-tree`, dead for 8 years, was almost adopted for the
-tree view). This applies to every recommendation, not just the one that
-prompted it.
+that it is actually maintained, and say what you found ("last released 14
+months ago, still getting patch releases" vs. "no commits in 8 years") rather
+than presenting the suggestion as settled fact. Treat a package with no
+meaningful activity in the last year or two as a real risk to name
+explicitly — this matters more than usual here because this codebase is
+written by an agent, so a plausible-sounding but abandoned dependency can
+otherwise slip in unchallenged (this is why `react-family-tree`, dead for 8
+years, was almost adopted for the tree view). This applies to every
+recommendation, not just the one that prompted it. The `vet-library` skill is
+the procedure; the `library-vetter` agent runs it.
 
 ## Adding to the stack
 
-- A new tRPC procedure: add it to a feature router (e.g.
-  `apps/backend/src/person/person.router.ts`), which is built by a method, not a
-  field initializer — class fields run before the constructor body, so `this`
-  dependencies would be undefined. Then wire it into `apps/frontend` per "The proxy
-  architecture" above — a procedure with no matching server function is unusable
-  from any page.
-- A new shadcn component: `pnpm dlx shadcn@latest add <name>` from
-  `packages/ui` puts the Base UI primitive in `components/ui/` — vendor code,
-  never edited by hand, skipped by lint and format. Then build or extend the
-  component the app actually imports in `components/<name>.tsx`, composing
-  the primitive into an app-level API (`apps/frontend` may not import
-  `components/ui/*` — lint enforces it). See "shadcn/ui on Base UI" in
-  [TECH_STACK.md](TECH_STACK.md); the move from React Aria is in progress, and
-  React Aria stays for the grid/drop zone/tag group/calendar. Add a demo
-  section for it to `apps/frontend/src/routes/dev.components.tsx` (the
-  component showcase, linked from Tools → Development tools on localhost) — every
-  component in the package gets one there, so both themes can be checked at a
-  glance without hunting for a real page that happens to use it. If it has any
-  real interaction (opens, selects, toggles), add a `<name>.test.tsx` next to
-  it that drives it with Testing Library and `user-event`. A visual demo
-  doesn't catch a dropdown that silently stopped opening; a test that drives
-  it like a user does, does.
-- A new hook shared across the frontend: `packages/ui/src/hooks/`, following
-  `use-theme.ts`. Exported via the `@genealogy/ui/hooks/*` alias already
-  configured in `components.json`. Since it now also renders under `apps/frontend`'s
-  SSR, it cannot touch `window`/`document`/`localStorage` during the initial
-  render — read them in a `useEffect` (client-only, never runs during SSR) and
-  start state from a placeholder instead, the way `use-theme.ts` does.
-- A new route: create a file under `apps/frontend/src/routes/`. `routeTree.gen.ts`
-  is generated by `@tanstack/react-start`'s own Vite plugin as a side effect of
-  `vite dev`/`vite build` (not a separate CLI step) and is not committed — run
-  `pnpm --filter @genealogy/frontend dev` or `... build` at least once after adding
-  a route file if `typecheck` complains it can't find `./routeTree.gen`.
-- A schema change: edit `packages/db/src/schema.ts`, then `pnpm db:generate` and
-  `pnpm db:migrate`. If the change adds people, remember the matching graph node.
-  The migration only has to work on an empty database — no backfills (see
-  "Database: no data worth keeping" above).
+Each recipe is a project skill with the full steps. The rules are stated here
+too, so they hold even when no skill is loaded.
+
+- **A tRPC procedure** → `add-page-data`. Routers are built by a method, not a
+  field initializer (class fields run before the constructor body, so `this`
+  dependencies would be undefined). A procedure with no matching server
+  function is unusable from any page.
+- **A schema change** → `schema-change`. No backfills; new people need their
+  graph node.
+- **A route** → `add-route`. `routeTree.gen.ts` is generated by `vite dev` /
+  `vite build`, not committed.
+- **A shared component or hook** → `add-ui-component`: an app-level wrapper in
+  `packages/ui/src/components/<name>.tsx` over the vendor primitive (never
+  edited by hand, never imported by `apps/frontend`), a section in
+  `routes/dev.components.tsx`, a Testing Library test if it's interactive, and
+  no `window`/`document`/`localStorage` during render (SSR).
 - **A dropdown or radio group with a closed set of choices: never a static
-  `z.enum([...])`/Postgres `pgEnum`.** Add a topic to `configurableOptions`
-  instead (`packages/db/src/schema.ts`), seed it in the migration, and add its
-  key to `configurableTopicSchema` in `packages/core/src/configurable-options.ts`
-  — see "Configurable dropdown options, not hardcoded enums" in
-  [TECH_STACK.md](TECH_STACK.md) for the full shape (`topic`/`key`/`label`/
-  `sortOrder`/`isProtected`) and the existing topics to follow as
-  examples. The field that stores the choice is plain `text`, not an enum
-  column — enums require a migration to add a value, which defeats the point.
-  Fetch options for the UI via the `listOptions` server function
-  (`apps/frontend/src/server/functions/settings.functions.ts`) and look up display
-  labels with `labelFor`/`optionsFor` from `apps/frontend/src/lib/
-  person-display.tsx`, rather than a hardcoded `Record<Type, string>` label
-  map — `selectOptionsFor(options, topic)` there hands a topic straight to a
-  `Select`'s `options`. The only exception is a field that's genuinely structural — code
-  branches on the exact value in a way a runtime-editable list can't safely
-  support (`citationFactType`, `gender`) — and even then, prefer tying it to the
-  database if there's any real doubt; ask rather than assume it's structural.
-- **A Save/Add button that submits a form: always `SaveButton`**
-  (`@genealogy/ui/components/save-button`), never a bare `Button
-  type="submit"`. It shows a small red dot once the form is dirty, and swaps
-  the dot for a spinner (and disables the button) while the save is in
-  flight — one look everywhere, first built for the person-details Save
-  button. Pass `isDirty`/`isPending` from the TanStack Form instance driving
-  the form via `useFormDirtyPending(form)`
-  (`@genealogy/ui/hooks/use-form-dirty-pending`), which reads `isDirty` and
-  `isSubmitting` off its store — `isSubmitting` covers a multi-mutation
-  `onSubmit` correctly, a single mutation's own `isPending` doesn't. If a
-  Select or other picker for the form lives in its own `useState` instead of
-  a `form.Field` — which several person-page forms do, for a dropdown backed
-  by `configurableOptions` — the form's `isDirty` won't see a change to it;
-  OR in a manual comparison against that state's initial value, the way
-  `NameForm` (`routes/people/-alternate-names.tsx`) and `EventForm`
-  (`-event-form.tsx`) do. A
-  form with no TanStack Form at all (`CitationForm`) snapshots its `useState`
-  fields once on mount and compares against that snapshot instead — see its
-  comment for why a `useState` snapshot is used there rather than a `useRef`
-  (reading `ref.current` during render is an oxlint error). Extra disable
-  conditions (a required field, an incomplete sub-form) go through
-  `SaveButton`'s own `disabled` prop, which is OR'd with `isPending`, not a
-  separate check bypassing the component. The only forms exempt from this are
-  ones with no clean/dirty baseline to compare against — sign in/sign up
-  (`login.tsx`) — which stay plain `Button`s.
+  `z.enum([...])`/Postgres `pgEnum`** → `add-dropdown-options`. A
+  configurable-options topic, stored as plain `text`, labels via
+  `labelFor`/`optionsFor`/`selectOptionsFor`. The only exception is a field
+  that's genuinely structural (`citationFactType`, `gender`); ask rather than
+  assume it's structural.
+- **A Save/Add button that submits a form: always `SaveButton`** with
+  `useFormDirtyPending(form)`, never a bare `Button type="submit"`. The edge
+  cases (pickers in `useState`, forms without TanStack Form) are in the
+  `add-route` skill's "Forms" section. Exempt: sign in/sign up.
 - **A notes field: always `MarkdownEditor` for editing, `MarkdownContent` for
-  read-only display** (`@genealogy/ui/components/markdown-editor` /
-  `markdown-content`), never a plain `Input`/`Textarea` or raw text
-  interpolation. The field itself stays plain `text` in the schema — the
-  markdown is just the convention for what that text contains, the same way a
-  configurable-options key is "just text" until the app agrees what it means.
-  See "Markdown notes" in [TECH_STACK.md](TECH_STACK.md) for why MDXEditor was
-  picked over Tiptap. `MarkdownEditor` is SSR-unsafe (Lexical touches
-  `contentEditable` at mount) and follows the same placeholder-then-swap
-  pattern as `use-theme.ts`, so it's already safe to drop into any form
-  without extra guarding.
+  display**, never `Input`/`Textarea`; the column stays plain `text`. See
+  "Markdown notes" in [TECH_STACK.md](TECH_STACK.md) for why MDXEditor.
+- **Visible text** → `add-translations`: `en.json` and `da.json` together,
+  backend error messages in `i18n/backend-errors.ts`.
+- **A feature ships** → `ship-feature`: `docs/FEATURES.md`, `CHANGELOG.md` and
+  `docs/ROADMAP.md`/`docs/IDEAS.md` in the same change.
+
+## Skills, agents and hooks
+
+All under `.claude/`, checked in, shared by everyone working in the repo.
+
+- **Project skills** (`.claude/skills/`, written for this repo): the recipes
+  above, plus `vet-library`. Keep them in step with the code; a recipe that
+  drifts is worse than none.
+- **Third-party skills** (better-auth, shadcn, TanStack Start/Query/Router,
+  NestJS, turborepo, pnpm, vitest) are installed as copies with
+  `pnpm dlx skills add <source> --skill <name> --agent claude-code --copy` and
+  tracked in `skills-lock.json`; update with `pnpm dlx skills update`. Never
+  edit them by hand (an update overwrites them; the formatter skips them).
+  Vet a new source with `vet-library` first. Where one disagrees with this
+  file, this file wins.
+- **Agents** (`.claude/agents/`): `convention-reviewer` (read-only; run it on
+  the diff after any non-trivial change, before reporting the work done),
+  `library-vetter`, `genealogy-expert` (for scoping `docs/IDEAS.md` items),
+  `translator` (edits `da.json` only).
+- **Hooks** (`.claude/hooks/`, wired in `.claude/settings.json`): `npm`/`npx`/
+  `yarn` commands are blocked with the pnpm form; a route placeholder is
+  flagged after any edit; the Stop hook runs `pnpm check && pnpm test`
+  whenever the working tree differs from the last version that passed.
+  Destroying the database (`make db-reset`, `docker compose down -v`) always
+  asks first.

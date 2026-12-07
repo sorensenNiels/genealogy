@@ -10,7 +10,7 @@ import { LANGUAGE_COOKIE } from "./functions/profile.functions";
 /**
  * Translates every tRPC error's `.message` from apps/backend's own English
  * into the current request's language, in exactly one place — see
- * "Internationalization" in FEATURES.md for why this is a link ahead of
+ * "Internationalization" in docs/FEATURES.md for why this is a link ahead of
  * `httpLink` rather than a change to any of the ~40 server function files
  * that call `trpcProxy`: they already just return/throw the call result
  * as-is, so none of them need editing.

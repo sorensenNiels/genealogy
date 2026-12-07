@@ -177,6 +177,13 @@ export const personSettingsSchema = z.object({
   minParentAge: z.number().int().min(0).max(30).default(12),
   maxMotherAge: z.number().int().min(0).max(80).default(55),
   minMarriageAge: z.number().int().min(0).max(30).default(14),
+  /**
+   * The fewest months between two births to one mother (twins aside), 0 to
+   * turn it off. 8, not 9: a premature birth soon after another happens.
+   */
+  minBirthSpacingMonths: z.number().int().min(0).max(24).default(8),
+  /** Whether a patronymic naming the other sex ("-datter" on a man) is a consistency warning. */
+  checkPatronymics: z.boolean().default(true),
   /** The cards in the order the page stacks them, each within its own column — see `orderedPersonCards`. */
   cardOrder: z.array(personCardSchema).default([...personCardSchema.options]),
   /** Cards a family that doesn't use them can leave off. Personal details and Family are always shown. */
