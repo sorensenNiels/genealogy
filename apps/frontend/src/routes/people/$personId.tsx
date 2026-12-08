@@ -260,7 +260,9 @@ function PersonDetailRoute() {
           citations={citationsList.data ?? []}
           sourcesList={sourcesList.data ?? []}
           events={events.data ?? []}
-          parentCount={parents.length}
+          parents={parents}
+          spouses={spouses}
+          childCount={children.length}
           onChanged={refresh}
           canDelete={canDelete}
           onDeleted={() => navigate({ to: "/people" })}

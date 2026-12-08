@@ -45,19 +45,23 @@ function useHydrated(): boolean {
  * the client draws and the server didn't is a hydration mismatch. Not
  * prefetched in a loader instead: when Immich is down the probe waits up
  * to 3 s (`STATUS_TIMEOUT_MS`), which would hold up every server render.
+ *
+ * `enabled: false` skips asking — the status procedure is signed-in only, so
+ * a reader that also renders signed out (the header's nav) passes the session.
  */
-export function useImmichStatus(): ImmichStatusView {
+export function useImmichStatus({ enabled = true }: { enabled?: boolean } = {}): ImmichStatusView {
   const query = useQuery({
     queryKey: immichStatusQueryKey,
     queryFn: () => getImmichStatus(),
     staleTime: 30_000,
+    enabled,
   });
   return useHydrated() ? query : NOT_YET_KNOWN;
 }
 
 /** `true` only once Immich is confirmed usable — pending and failed both read as unavailable, so nothing photo-related flashes in and out. */
-export function useImmichAvailable(): boolean {
-  return useImmichStatus().data?.available === true;
+export function useImmichAvailable(options?: { enabled?: boolean }): boolean {
+  return useImmichStatus(options).data?.available === true;
 }
 
 export type ImmichStatus = Awaited<ReturnType<typeof getImmichStatus>>;

@@ -8,6 +8,41 @@ changed. Planned work is in [ROADMAP.md](docs/ROADMAP.md), ideas in
 The app has no releases yet, so entries are grouped by date. When something
 ships, add it under today's date and update docs/FEATURES.md in the same change.
 
+## 2026-12-08
+
+### Added
+
+- Glass surfaces: a theme can now be solid or frosted glass, with subtle,
+  medium or strong frost (Settings → Appearance → theme editor). Cards, the
+  header, menus and dialogs become translucent and blurred over a soft glow
+  made from the theme's own colors.
+- Aurora, a new built-in glass theme (teal and violet, Figtree), now the
+  family site's default.
+- Motion: pages fade in as you move between them, cards on the Overview
+  and the People card view rise in one after another, clickable person
+  cards lift on hover, and keyboard focus gets a soft glow. All of it is off
+  when the system asks for reduced motion.
+- Loading states show shimmering placeholder lines instead of "Loading…".
+- A new header: a floating glass bar with Overview, People, Tree, Photos and
+  Notes, an Administration menu (Members, Tools, Settings) for admins, and a
+  slide-in menu on phones and tablets.
+- The person page opens with a hero: a large portrait over a blurred wash of
+  the same photo, the life years, and the parents and spouses as chips that
+  link to them.
+- The Overview opens with a greeting, the tree in one sentence, quick links
+  to People and the tree, and the headline figures as glass tiles.
+- ⌘K / Ctrl+K (or "/") opens a command palette: find a person by name, jump
+  to any page, switch dark mode or language, sign out, or search notes,
+  citations and records.
+
+### Changed
+
+- The header search box is now the command palette; full-text search is
+  one of its actions and in the user menu. My Notes moved from the user
+  menu into the main navigation, Members into the Administration menu.
+- The default theme is Aurora instead of Nova. A system setting for reduced
+  transparency or more contrast always gets solid surfaces.
+
 ## 2026-10-31
 
 ### Added

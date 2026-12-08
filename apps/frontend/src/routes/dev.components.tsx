@@ -23,6 +23,11 @@ import { CardRadioGroup } from "@genealogy/ui/components/card-radio-group";
 import { Checkbox } from "@genealogy/ui/components/checkbox";
 import { ColorSwatchPicker } from "@genealogy/ui/components/color-swatch-picker";
 import { Combobox } from "@genealogy/ui/components/combobox";
+import {
+  CommandPalette,
+  filterCommandItems,
+  type CommandPaletteItem,
+} from "@genealogy/ui/components/command-palette";
 import { ConfirmDialog } from "@genealogy/ui/components/confirm-dialog";
 import { CopyableText } from "@genealogy/ui/components/copyable-text";
 import { Dialog, DialogClose, DialogFooter } from "@genealogy/ui/components/dialog";
@@ -55,6 +60,8 @@ import { SaveButton } from "@genealogy/ui/components/save-button";
 import { SectionCard } from "@genealogy/ui/components/section-card";
 import { Select } from "@genealogy/ui/components/select";
 import { Separator } from "@genealogy/ui/components/separator";
+import { Sheet } from "@genealogy/ui/components/sheet";
+import { LoadingPlaceholder, Skeleton } from "@genealogy/ui/components/skeleton";
 import { SortableGrid } from "@genealogy/ui/components/sortable-grid";
 import { Switch } from "@genealogy/ui/components/switch";
 import {
@@ -123,6 +130,56 @@ const SAMPLE_FACE_BOXES: FaceBox[] = [
   { id: "2", left: 0.55, top: 0.2, width: 0.18, height: 0.24, state: "untagged" },
   { id: "3", left: 0.35, top: 0.55, width: 0.16, height: 0.22, state: "unknown" },
 ];
+
+const DEMO_COMMANDS: CommandPaletteItem[] = [
+  { id: "karen", label: "Karen Hansdatter", description: "1850–1921", onSelect: () => {} },
+  { id: "hans", label: "Hans Jensen", description: "1846–1910", onSelect: () => {} },
+  { id: "tree", label: "Tree", keywords: "chart ancestors", onSelect: () => {} },
+];
+
+function CommandPaletteDemo() {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        Open command palette
+      </Button>
+      <CommandPalette
+        open={open}
+        onOpenChange={setOpen}
+        query={query}
+        onQueryChange={setQuery}
+        groups={[{ id: "demo", label: "Demo", items: filterCommandItems(DEMO_COMMANDS, query) }]}
+        label="Command palette"
+        placeholder="Search people, pages and actions…"
+        emptyText="No matches"
+        hints={{ select: "open", move: "move", close: "close" }}
+      />
+    </>
+  );
+}
+
+function SheetDemo() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={setOpen}
+      trigger={<Button variant="outline">Open sheet</Button>}
+      title="Genealogy"
+      closeLabel="Close"
+    >
+      <ul className="space-y-1 text-sm">
+        {["Overview", "People", "Tree"].map((name) => (
+          <li key={name} className="rounded-lg px-3 py-2 hover:bg-accent">
+            {name}
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  );
+}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -456,6 +513,40 @@ function ComponentsShowcase() {
         </SaveButton>
       </Section>
 
+      <Section title="Command Palette">
+        <CommandPaletteDemo />
+      </Section>
+      <Section title="Sheet">
+        <SheetDemo />
+      </Section>
+      <Section title="Skeleton & Loading Placeholder">
+        <div className="w-72">
+          <LoadingPlaceholder label="Loading…" />
+        </div>
+        <div className="flex items-center gap-3">
+          <Skeleton className="size-12 rounded-full" />
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3 w-24" />
+          </div>
+        </div>
+      </Section>
+      <Section title="Motion: hover-lift & stagger-in">
+        <div className="grid w-full stagger-in grid-cols-2 gap-4 sm:grid-cols-4">
+          {["Karen", "Hans", "Maren", "Niels"].map((name) => (
+            <a
+              key={name}
+              href="#motion"
+              aria-label={name}
+              className="rounded-xl focus-visible:outline-none"
+            >
+              <Card className="hover-lift items-center py-4 text-center">
+                <CardContent className="text-sm font-medium">{name}</CardContent>
+              </Card>
+            </a>
+          ))}
+        </div>
+      </Section>
       <Section title="Card Radio Group">
         <CardRadioGroupDemo />
       </Section>

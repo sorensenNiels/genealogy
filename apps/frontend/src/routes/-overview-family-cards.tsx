@@ -1,6 +1,7 @@
 import { formatKinship } from "@genealogy/core";
 import { buttonVariants } from "@genealogy/ui/components/button";
 import { SectionCard } from "@genealogy/ui/components/section-card";
+import { LoadingPlaceholder } from "@genealogy/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { NetworkIcon } from "lucide-react";
@@ -30,8 +31,7 @@ export function CardBody<T>({
   children: (data: T) => ReactNode;
 }) {
   const { t } = useTranslation();
-  if (query.isPending)
-    return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>;
+  if (query.isPending) return <LoadingPlaceholder label={t("common.loading")} />;
   if (query.isError) return <p className="text-sm text-destructive">{query.error?.message}</p>;
   return <>{children(query.data as T)}</>;
 }

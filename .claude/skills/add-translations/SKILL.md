@@ -36,6 +36,14 @@ worth relying on. Background: "Internationalization" in `TECH_STACK.md`.
    node -e 'const f=(o,p="")=>Object.entries(o).flatMap(([k,v])=>typeof v==="object"?f(v,p+k+"."):[p+k]);const r=n=>new Set(f(JSON.parse(require("fs").readFileSync(`apps/frontend/src/i18n/locales/${n}.json`))));const e=r("en"),d=r("da");console.log("missing in da:",[...e].filter(k=>!d.has(k)),"extra in da:",[...d].filter(k=>!e.has(k)))'
    ```
 
+9. **Every key the code names must exist** — keys aren't typed, so a key
+   filed under the wrong parent passes `pnpm check` and shows as the raw key
+   on the page. `src/i18n/translation-keys.test.ts` (part of `pnpm test`)
+   scans the source for `t("…")`, `i18nKey="…"` and the fixed prefix of
+   `` t(`a.b.${x}`) `` and fails on any that don't resolve in both files.
+   Prefer a literal key, or a template with a fixed prefix, so the test can
+   see it; a key held in a variable is invisible to it.
+
 ## Danish terms in use
 
 Keep to the established words so the UI is consistent:

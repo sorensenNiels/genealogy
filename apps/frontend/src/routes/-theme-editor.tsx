@@ -1,7 +1,8 @@
 import {
-  BUILT_IN_THEMES,
+  DEFAULT_THEME,
   cssColorSchema,
   FONTS,
+  THEME_SURFACES,
   themeDefinitionSchema,
   type FontKey,
   type ThemeColorToken,
@@ -48,6 +49,17 @@ const RADII = [
   { value: "0.375", label: "small" },
   { value: "0.625", label: "medium" },
   { value: "1", label: "large" },
+] as const;
+
+/**
+ * Frost in a few tuned steps rather than a free slider, like the corners:
+ * every step is one that reads well, and `glassVariables` caps the range
+ * anyway.
+ */
+const FROST_LEVELS = [
+  { value: "0.25", label: "subtle" },
+  { value: "0.5", label: "medium" },
+  { value: "0.8", label: "strong" },
 ] as const;
 
 /**
@@ -146,7 +158,7 @@ export function ThemeEditor({
   const [initial] = useState<ThemeDefinition>(
     () =>
       theme?.definition ?? {
-        ...BUILT_IN_THEMES[0]!.definition,
+        ...DEFAULT_THEME.definition,
         name: t("appearance.newThemeName"),
       },
   );
@@ -250,6 +262,36 @@ export function ThemeEditor({
             }))}
           />
         </LabeledField>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <LabeledField label={t("appearance.surface.label")} asDiv>
+            <ButtonRadioGroup
+              aria-label={t("appearance.surface.label")}
+              value={draft.surface}
+              onValueChange={(surface) => setDraft((current) => ({ ...current, surface }))}
+              options={THEME_SURFACES.map((surface) => ({
+                value: surface,
+                label: t(`appearance.surface.${surface}`),
+              }))}
+            />
+          </LabeledField>
+          {draft.surface === "glass" && (
+            <LabeledField label={t("appearance.frost.label")} asDiv>
+              <ButtonRadioGroup
+                aria-label={t("appearance.frost.label")}
+                // A frost set outside these steps (only possible through the
+                // API) shows with no step selected until one is picked.
+                value={String(draft.frost)}
+                onValueChange={(frost) =>
+                  setDraft((current) => ({ ...current, frost: Number(frost) }))
+                }
+                options={FROST_LEVELS.map((option) => ({
+                  value: option.value,
+                  label: t(`appearance.frost.${option.label}`),
+                }))}
+              />
+            </LabeledField>
+          )}
+        </div>
         <Tabs
           aria-label={t("appearance.colors")}
           tabs={[

@@ -2,12 +2,17 @@ import type { ComponentProps } from "react";
 
 import { cn } from "../lib/utils";
 
+/**
+ * `glass-surface glass-edge` rather than `bg-card shadow-sm`: the theme's
+ * surface style decides whether that's an opaque card or frosted glass (see
+ * "Glass surfaces" in styles.css).
+ */
 export function Card({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="card"
       className={cn(
-        "flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm",
+        "flex flex-col gap-6 rounded-xl border glass-edge glass-surface py-6 text-card-foreground",
         className,
       )}
       {...props}

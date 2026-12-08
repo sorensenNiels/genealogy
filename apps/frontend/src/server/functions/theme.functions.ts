@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { trpcProxy } from "../trpc-proxy-client";
 
-/** The theme to show this visitor — their own, the site's, or Nova; works signed out too. */
+/** The theme to show this visitor — their own, the site's, or the default (Aurora); works signed out too. */
 export const getActiveTheme = createServerFn({ method: "GET" }).handler(() =>
   trpcProxy.theme.active.query(),
 );

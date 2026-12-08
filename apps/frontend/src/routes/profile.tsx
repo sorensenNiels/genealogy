@@ -5,6 +5,7 @@ import { Input } from "@genealogy/ui/components/input";
 import { LabeledField } from "@genealogy/ui/components/labeled-field";
 import { SaveButton } from "@genealogy/ui/components/save-button";
 import { SectionCard } from "@genealogy/ui/components/section-card";
+import { LoadingPlaceholder } from "@genealogy/ui/components/skeleton";
 import { useFormDirtyPending } from "@genealogy/ui/hooks/use-form-dirty-pending";
 import { useTheme } from "@genealogy/ui/hooks/use-theme";
 import { cn } from "@genealogy/ui/lib/utils";
@@ -25,7 +26,7 @@ import { PersonPicker } from "./-person-picker";
 import { ThemePicker, ThemeSwatches } from "./-theme-components";
 
 // Language isn't here: it's switched from the header (`LanguageMenu` in
-// `__root.tsx`), so it's one click away on every page.
+// `-app-header.tsx`) or the ⌘K palette, so it's one step away on every page.
 const PROFILE_SECTIONS = ["account", "theme", "person"] as const;
 type ProfileSection = (typeof PROFILE_SECTIONS)[number];
 function sectionLabels(t: TFunction): Record<ProfileSection, string> {
@@ -347,7 +348,7 @@ function MyThemePicker() {
     mutationFn: setMyTheme,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["theme"] }),
   });
-  if (!state.data) return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>;
+  if (!state.data) return <LoadingPlaceholder label={t("common.loading")} />;
   const { themes, siteDefaultId, myThemeId } = state.data;
   const siteTheme = themes.find((theme) => theme.id === siteDefaultId) ?? themes[0];
 

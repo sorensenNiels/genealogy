@@ -9,10 +9,19 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* These are Nova, the default theme. The active theme (Nova or another)
+  /* These are Nova, a solid theme. The active theme (Aurora by default)
      overrides every variable here with a <style> element the app renders in
      <head> (themeToCss in @genealogy/core); these stay as the fallback. */
   --radius: 0.625rem;
+
+  /* Surfaces (see "Glass surfaces" below) — opaque and unblurred, i.e. a
+     solid theme. A glass theme's `glassVariables` replaces these. */
+  --glass-card-alpha: 100%;
+  --glass-popover-alpha: 100%;
+  --glass-filter: none;
+  --glass-edge: var(--border);
+  --glass-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --glass-backdrop: none;
   --app-font-body: ui-sans-serif, system-ui, sans-serif;
   --app-font-heading: ui-sans-serif, system-ui, sans-serif;
 
@@ -103,6 +112,10 @@
 
   body {
     @apply bg-background text-foreground;
+    /* A glass theme's soft glows; `none` for a solid one. Fixed, so the
+       glow stays put behind the panels as the page scrolls. */
+    background-image: var(--glass-backdrop);
+    background-attachment: fixed;
   }
 
   /* Headings and the titles of cards, dialogs and popovers take the theme's
@@ -141,4 +154,219 @@
     background-color: var(--border);
     border-radius: 9999px;
   }
+}
+
+/* ---------------------------------------------------------------------------
+   Glass surfaces
+
+   Cards, the header and every floating overlay are drawn from the
+   `--glass-*` variables a theme sets (`glassVariables` in @genealogy/core):
+   a solid theme sets them opaque and unblurred, so it renders exactly as
+   before; a glass theme makes them translucent and blurred over its
+   gradient backdrop. Being inherited variables, the nearest theme wins — a
+   solid theme preview inside a glass page stays solid.
+
+   `backdrop-filter` is set only through the variable, so a solid theme gets
+   `none`: any other value creates a containing block for fixed-position
+   descendants and costs a compositing layer per surface.
+   ------------------------------------------------------------------------ */
+
+/* An app-level panel: a card or the header. */
+@utility glass-surface {
+  background-color: color-mix(in oklab, var(--card) var(--glass-card-alpha), transparent);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+/* A panel's rim and depth: the bright edge and top highlight of glass, or a
+   solid theme's plain border and small shadow. */
+@utility glass-edge {
+  border-color: var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+
+/* The vendor overlays (packages/ui/src/components/ui — never edited by hand)
+   paint `bg-popover`; this rule, outside any layer, wins over that utility.
+   Overlays use the more opaque popover alpha: they float over arbitrary
+   content, not just the page's soft backdrop. Tooltips are left alone —
+   they're inverted (foreground on background) and tiny. Being unlayered, it
+   also beats a `bg-*` class passed to one of these overlays — restyle an
+   overlay's fill through the variables, not a class. */
+[data-slot="popover-content"],
+[data-slot="dropdown-menu-content"],
+[data-slot="dropdown-menu-sub-content"],
+[data-slot="select-content"],
+[data-slot="combobox-content"],
+[data-slot="dialog-content"],
+[data-slot="alert-dialog-content"],
+[data-slot="command-palette"],
+[data-slot="sheet-content"] {
+  background-color: color-mix(in oklab, var(--popover) var(--glass-popover-alpha), transparent);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+/* Readability first: anyone who asks the OS for less transparency or more
+   contrast gets solid surfaces and a plain page, whatever the theme.
+   `!important` so it beats a theme's variables, including the inline ones
+   on a preview. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  /* Decorative washes behind text (the person page's blurred portrait, the
+     Overview's glow). */
+  .hero-backdrop {
+    display: none;
+  }
+
+  * {
+    --glass-card-alpha: 100% !important;
+    --glass-popover-alpha: 100% !important;
+    --glass-filter: none !important;
+    --glass-backdrop: none !important;
+  }
+}
+
+/* Translucency without the blur behind it is just faded and hard to read,
+   so a browser without backdrop-filter gets nearly opaque surfaces. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  * {
+    --glass-card-alpha: 96% !important;
+    --glass-popover-alpha: 100% !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Motion
+
+   Small, CSS-only touches: a lift on clickable cards, a glow on focus, a
+   staggered rise for card grids and a shimmer on loading placeholders.
+   Every one stops under `prefers-reduced-motion`; the page-change fade is
+   JS (Web Animations, `usePageEnterAnimation` in __root.tsx) and checks the
+   same query.
+   ------------------------------------------------------------------------ */
+
+@theme {
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+/* A clickable card: rises a little and deepens its shadow on hover, or when
+   the link wrapped around it has keyboard focus. Not for static cards —
+   lifting something that does nothing on click is a false promise. */
+@utility hover-lift {
+  transition:
+    transform 200ms var(--ease-out-soft),
+    box-shadow 200ms var(--ease-out-soft);
+
+  &:hover,
+  :focus-visible > & {
+    transform: translateY(-3px);
+    box-shadow:
+      var(--glass-shadow),
+      0 14px 30px -16px color-mix(in oklab, var(--foreground) 35%, transparent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &:hover,
+    :focus-visible > & {
+      transform: none;
+    }
+  }
+}
+
+/* A grid or list whose items rise in one after another the first time they
+   render (a new item added later rises on its own). The delay stops growing
+   after the twelfth item, so a long list doesn't keep the last rows
+   waiting. `backwards`, not `both`: an item holds its start state through
+   its delay but keeps no filled animation once done. (While an item fades
+   it's a backdrop root, so a glass card inside shows unblurred for those
+   few hundred ms — invisible over the soft gradient that's behind it.) */
+@utility stagger-in {
+  & > * {
+    animation: rise-in 360ms var(--ease-out-soft) backwards;
+  }
+  & > :nth-child(2) {
+    animation-delay: 35ms;
+  }
+  & > :nth-child(3) {
+    animation-delay: 70ms;
+  }
+  & > :nth-child(4) {
+    animation-delay: 105ms;
+  }
+  & > :nth-child(5) {
+    animation-delay: 140ms;
+  }
+  & > :nth-child(6) {
+    animation-delay: 175ms;
+  }
+  & > :nth-child(7) {
+    animation-delay: 210ms;
+  }
+  & > :nth-child(8) {
+    animation-delay: 245ms;
+  }
+  & > :nth-child(9) {
+    animation-delay: 280ms;
+  }
+  & > :nth-child(10) {
+    animation-delay: 315ms;
+  }
+  & > :nth-child(11) {
+    animation-delay: 350ms;
+  }
+  & > :nth-child(n + 12) {
+    animation-delay: 385ms;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    & > * {
+      animation: none;
+    }
+  }
+}
+
+/* A loading placeholder's sweep of light (`Skeleton` in components/skeleton). */
+@utility skeleton-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0,
+    color-mix(in oklab, var(--foreground) 7%, transparent) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: shimmer 1.6s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* A soft glow in the theme's focus color around whatever has keyboard focus,
+   on top of the components' own focus ring. A `drop-shadow` filter rather
+   than another box-shadow, so it adds to the ring instead of replacing it. */
+:where(
+  [data-slot="button"],
+  [data-slot="input"],
+  [data-slot="select-trigger"],
+  [data-slot="switch"],
+  [data-slot="checkbox"],
+  [data-slot="tabs-trigger"]
+):focus-visible {
+  filter: drop-shadow(0 0 6px color-mix(in oklab, var(--ring) 60%, transparent));
 }

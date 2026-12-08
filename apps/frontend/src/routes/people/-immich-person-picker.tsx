@@ -1,6 +1,7 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@genealogy/ui/components/avatar";
 import { Button } from "@genealogy/ui/components/button";
 import { Input } from "@genealogy/ui/components/input";
+import { LoadingPlaceholder } from "@genealogy/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -59,7 +60,7 @@ export function ImmichPersonPicker({
         aria-label={t("person.immichPicker.searchAriaLabel")}
       />
       {people.isPending ? (
-        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+        <LoadingPlaceholder label={t("common.loading")} />
       ) : people.isError ? (
         <p className="text-sm text-destructive">
           {t("person.immichPicker.couldNotLoad", { message: people.error.message })}

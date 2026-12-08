@@ -5,6 +5,7 @@ import {
   recordTypeSchema,
   type RecordType,
 } from "@genealogy/core";
+import { LoadingPlaceholder } from "@genealogy/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -64,7 +65,7 @@ function NewRecordPage() {
   });
 
   if (settings.isPending || (personId && person.isPending)) {
-    return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>;
+    return <LoadingPlaceholder label={t("common.loading")} />;
   }
   const customCensuses = settings.data?.customCensuses ?? [];
 

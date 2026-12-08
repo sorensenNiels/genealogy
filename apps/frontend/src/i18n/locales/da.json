@@ -43,7 +43,30 @@
     "settings": "Indstillinger",
     "notifications": "Notifikationer",
     "language": "Sprog: {{language}}",
-    "signIn": "Log ind"
+    "signIn": "Log ind",
+    "main": "Hovedmenu",
+    "notes": "Noter",
+    "admin": "Administration",
+    "openMenu": "Åbn menu",
+    "search": "Søg efter personer og sider…",
+    "fullTextSearch": "Søg i noter og kilder"
+  },
+  "palette": {
+    "title": "Søgning og kommandoer",
+    "placeholder": "Søg efter personer, sider og handlinger…",
+    "people": "Personer",
+    "pages": "Sider",
+    "actions": "Handlinger",
+    "empty": "Ingen resultater",
+    "searching": "Søger…",
+    "fullText": "Søg i noter, kildehenvisninger og kilder efter “{{query}}”",
+    "darkMode": "Skift til mørk tilstand",
+    "lightMode": "Skift til lys tilstand",
+    "themeKeywords": "tema udseende mørk lys theme dark light",
+    "language": "Skift sprog til {{language}}",
+    "hintSelect": "åbn",
+    "hintMove": "flyt",
+    "hintClose": "luk"
   },
   "notifications": {
     "markAllRead": "Markér alle som læst",
@@ -53,7 +76,6 @@
   },
   "userMenu": {
     "profileSettings": "Profilindstillinger",
-    "myNotes": "Mine noter",
     "signOut": "Log ud",
     "members": "Medlemmer"
   },
@@ -701,6 +723,14 @@
     }
   },
   "overview": {
+    "hero": {
+      "welcome": "Velkommen, {{name}}",
+      "welcomeAnonymous": "Velkommen",
+      "summary_one": "{{people}} person i træet, den tidligste født i {{from}}.",
+      "summary_other": "{{people}} personer i træet, den tidligste født i {{from}}.",
+      "summaryNoSpan_one": "{{people}} person i træet.",
+      "summaryNoSpan_other": "{{people}} personer i træet."
+    },
     "backendTitle": "Backend",
     "checking": "Kontrollerer…",
     "unreachable": "Ikke tilgængelig: {{message}}",
@@ -949,6 +979,13 @@
       "researchCompleteness": "Forskningsfuldstændighed",
       "redacted": "Levende — detaljer skjult",
       "redactedHint": "Som læser ser du levende personer kun med navn."
+    },
+    "hero": {
+      "family": "Nærmeste familie",
+      "parent": "Forælder",
+      "spouse": "Ægtefælle",
+      "children_one": "{{count}} barn",
+      "children_other": "{{count}} børn"
     },
     "photo": {
       "change": "Skift foto",
@@ -1594,6 +1631,17 @@
     "headingFont": "Skrift til overskrifter",
     "bodyFont": "Skrift til brødtekst",
     "corners": "Hjørner",
+    "surface": {
+      "label": "Flader",
+      "solid": "Massive",
+      "glass": "Glas"
+    },
+    "frost": {
+      "label": "Frost",
+      "subtle": "Let",
+      "medium": "Mellem",
+      "strong": "Kraftig"
+    },
     "colors": "Farver",
     "preview": "Forhåndsvisning",
     "invalid": "Nogle farver er endnu ikke gyldige CSS-farver — brug #rrggbb eller en funktion som oklch(…).",
@@ -1606,7 +1654,7 @@
     "noCustomThemes": "Ingen egne temaer endnu.",
     "editTheme": "Redigér {{name}}",
     "editTitle": "Redigér tema",
-    "removeDescription": "Alle der bruger det, går tilbage til familiesidens tema; er det sidens tema, går siden tilbage til Nova.",
+    "removeDescription": "Alle der bruger det, går tilbage til familiesidens tema; er det sidens tema, går siden tilbage til Aurora.",
     "myTheme": "Tema",
     "sameAsSite": "Samme som familiesiden"
   },
@@ -1664,7 +1712,6 @@
     "description": "Søger i det, der er skrevet ind i træet — noter, kildehenvisninger, begivenheder, steder, forskningsnoter og kilder. Brug Personer for at finde nogen ved navn.",
     "label": "Søg i noter, kildehenvisninger og kilder",
     "placeholder": "Ord at lede efter, fx \"Brande skifte\"",
-    "headerPlaceholder": "Søg…",
     "tooShort": "Skriv mindst to tegn.",
     "searching": "Søger…",
     "noResults": "Intet matcher \"{{query}}\".",

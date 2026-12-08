@@ -1,4 +1,5 @@
 import { recordTypeSchema, splitHistoricalDateText } from "@genealogy/core";
+import { LoadingPlaceholder } from "@genealogy/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
@@ -24,7 +25,7 @@ function RecordPage() {
   });
 
   if (record.isPending) {
-    return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>;
+    return <LoadingPlaceholder label={t("common.loading")} />;
   }
   if (record.isError) {
     return <p className="text-sm text-destructive">{record.error.message}</p>;

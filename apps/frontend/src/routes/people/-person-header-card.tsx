@@ -1,4 +1,10 @@
-import { calculateAge, researchChecklist, type ResearchChecklist } from "@genealogy/core";
+import {
+  calculateAge,
+  formatLifespan,
+  isBirthParentage,
+  researchChecklist,
+  type ResearchChecklist,
+} from "@genealogy/core";
 import { Avatar, AvatarFallback, AvatarImage } from "@genealogy/ui/components/avatar";
 import { Badge } from "@genealogy/ui/components/badge";
 import { Button, buttonVariants } from "@genealogy/ui/components/button";
@@ -30,10 +36,22 @@ import { usePersonPageDate, usePersonSettings } from "../../lib/person-settings"
 import { removePerson } from "../../server/functions/person.functions";
 import { MergePersonDialog } from "./-merge-person-dialog";
 import { SetPhotoFromImmichDialog } from "./-set-photo-from-immich-dialog";
-import type { CitationRow, NameVariantRow, PersonEventRow, PersonRow, SourceRow } from "./-types";
+import type {
+  CitationRow,
+  NameVariantRow,
+  ParentRow,
+  PersonEventRow,
+  PersonRow,
+  RelativesResult,
+  SourceRow,
+} from "./-types";
+
+type SpouseRow = RelativesResult["spouses"][number];
 
 /**
- * The identity header: photo, name, badges, birth/death summary, the
+ * The identity header, as a hero: the portrait large over a heavily blurred
+ * copy of itself (or the theme's own glow when there's no photo), then the
+ * name, life years, birth/death summary, the closest family as chips, the
  * tree/event actions, the research-completeness bar, and (since it's a
  * person-wide action with no natural home in any one of the field cards
  * below) Delete. Read-only except for the photo, which is already its own
@@ -46,7 +64,9 @@ export function PersonHeaderCard({
   citations,
   sourcesList,
   events,
-  parentCount,
+  parents,
+  spouses,
+  childCount,
   onChanged,
   canDelete,
   onDeleted,
@@ -56,7 +76,9 @@ export function PersonHeaderCard({
   citations: CitationRow[];
   sourcesList: SourceRow[];
   events: PersonEventRow[];
-  parentCount: number;
+  parents: ParentRow[];
+  spouses: SpouseRow[];
+  childCount: number;
   onChanged: () => Promise<void>;
   canDelete: boolean;
   onDeleted: () => void;
@@ -105,18 +127,22 @@ export function PersonHeaderCard({
     death: person.death,
     deathPlace: person.deathPlace,
     isLiving: person.isLiving,
-    parentCount,
+    parentCount: parents.length,
     birthCited: isCited("birth"),
     deathCited: isCited("death"),
     hasPhoto: person.photoPath != null,
   });
 
+  const lifespan = formatLifespan(person);
+  const photoUrl = person.photoPath ? `${publicBackendUrl}/uploads/${person.photoPath}` : null;
+
   return (
-    <Card>
-      <CardContent className="flex flex-col gap-4 pt-6 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-          <PersonPhoto person={person} onChanged={onChanged} size="lg" />
-          <div className="space-y-2">
+    <Card className="relative gap-0 overflow-hidden py-0">
+      <HeroBackdrop photoUrl={photoUrl} />
+      <CardContent className="relative flex flex-col gap-6 px-5 py-6 sm:px-8 sm:py-8 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex min-w-0 flex-col gap-5 sm:flex-row sm:items-end">
+          <PersonPhoto person={person} onChanged={onChanged} size="xl" />
+          <div className="min-w-0 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline">
                 <CopyableText value={person.publicId} className="font-mono text-foreground" />
@@ -136,9 +162,15 @@ export function PersonHeaderCard({
                 </Badge>
               )}
             </div>
-            <h1 className="text-2xl font-bold sm:text-3xl">
-              {formatFullName({ ...person, nickname: nicknames })}
-            </h1>
+            <div>
+              <h1 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
+                {formatFullName({ ...person, nickname: nicknames })}
+              </h1>
+              {/* Not for the living: "1954–?" would read as an unknown death. */}
+              {lifespan && !person.isLiving && (
+                <p className="mt-1 text-lg text-muted-foreground tabular-nums">{lifespan}</p>
+              )}
+            </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
               {birthSummary && (
                 <span>
@@ -162,10 +194,11 @@ export function PersonHeaderCard({
                 {akaSource ? ` (${akaSource.title})` : ""}
               </p>
             )}
+            <RelativeChips parents={parents} spouses={spouses} childCount={childCount} />
           </div>
         </div>
-        <div className="flex flex-col items-stretch gap-3 sm:w-56 sm:items-end">
-          <div className="flex flex-wrap gap-2 sm:justify-end">
+        <div className="flex flex-col items-stretch gap-3 lg:w-56 lg:items-end">
+          <div className="flex flex-wrap gap-2 lg:justify-end">
             <Link
               to="/tree"
               search={{ personId: person.id }}
@@ -202,6 +235,110 @@ export function PersonHeaderCard({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * The hero's background: the portrait again, scaled up and blurred to a
+ * wash of its colors, under a fade to the card's own color so the text on
+ * top stays readable. With no photo, the theme's primary and accent glow
+ * instead. Decorative only (`aria-hidden`, empty `alt`); styles.css hides
+ * it for anyone asking for reduced transparency or more contrast.
+ */
+function HeroBackdrop({ photoUrl }: { photoUrl: string | null }) {
+  return (
+    <div aria-hidden="true" className="hero-backdrop pointer-events-none absolute inset-0">
+      {photoUrl ? (
+        <img
+          src={photoUrl}
+          alt=""
+          className="absolute inset-0 size-full scale-125 object-cover opacity-60 blur-3xl saturate-150"
+        />
+      ) : (
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage:
+              "radial-gradient(ellipse at 12% 0%, color-mix(in oklab, var(--primary) 28%, transparent), transparent 60%), radial-gradient(ellipse at 95% 100%, color-mix(in oklab, var(--accent) 60%, transparent), transparent 55%)",
+          }}
+        />
+      )}
+      <div className="absolute inset-0 bg-linear-to-b from-card/35 via-card/55 to-card/85" />
+    </div>
+  );
+}
+
+/**
+ * The closest family as chips under the name: birth parents (the ones the
+ * tree draws — adoptive and step-parents stay in the Family card), spouses,
+ * and how many children. The rows come from `person.relatives`, already
+ * redacted for a Viewer like everywhere else.
+ */
+function RelativeChips({
+  parents,
+  spouses,
+  childCount,
+}: {
+  parents: ParentRow[];
+  spouses: SpouseRow[];
+  childCount: number;
+}) {
+  const { t } = useTranslation();
+  const birthParents = parents.filter((parent) => isBirthParentage(parent.parentage));
+  if (birthParents.length === 0 && spouses.length === 0 && childCount === 0) return null;
+
+  // Father/Mother only for a recorded birth parentage, as the Family card
+  // names them; an "unknown" parentage is just a parent.
+  const parentRole = (parent: ParentRow) =>
+    parent.parentage === "birth" && parent.gender === "M"
+      ? t("person.family.father")
+      : parent.parentage === "birth" && parent.gender === "F"
+        ? t("person.family.mother")
+        : t("person.hero.parent");
+
+  return (
+    <ul className="flex flex-wrap items-center gap-2 pt-1" aria-label={t("person.hero.family")}>
+      {birthParents.map((parent) => (
+        <li key={parent.id}>
+          <RelativeChip person={parent} role={parentRole(parent)} />
+        </li>
+      ))}
+      {spouses.map((spouse) => (
+        <li key={spouse.id}>
+          <RelativeChip person={spouse} role={t("person.hero.spouse")} />
+        </li>
+      ))}
+      {childCount > 0 && (
+        <li className="rounded-full border border-(--glass-edge) bg-background/40 px-3 py-1 text-sm text-muted-foreground">
+          {t("person.hero.children", { count: childCount })}
+        </li>
+      )}
+    </ul>
+  );
+}
+
+/** What a chip shows of a relative — parents and spouses alike. */
+type ChipPerson = Pick<SpouseRow, "id" | "given" | "surname" | "gender" | "photoPath">;
+
+function RelativeChip({ person, role }: { person: ChipPerson; role: string }) {
+  const { formatName } = usePersonName();
+  return (
+    <Link
+      to="/people/$personId"
+      params={{ personId: person.id }}
+      className="inline-flex max-w-64 items-center gap-2 rounded-full border border-(--glass-edge) bg-background/50 py-1 pr-3 pl-1 text-sm transition-colors hover:bg-background/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    >
+      <Avatar className="size-6">
+        {person.photoPath && (
+          <AvatarImage src={`${publicBackendUrl}/uploads/${person.photoPath}`} alt="" />
+        )}
+        <AvatarFallback className={cn("text-[0.625rem]", avatarColorClass(person.gender))}>
+          {initials(person)}
+        </AvatarFallback>
+      </Avatar>
+      <span className="text-xs text-muted-foreground">{role}</span>
+      <span className="truncate font-medium">{formatName(person)}</span>
+    </Link>
   );
 }
 
@@ -267,8 +404,8 @@ function PersonPhoto({
 }: {
   person: PersonRow;
   onChanged: () => Promise<void>;
-  /** "lg" is the large, rounded-square avatar on the view-mode header. */
-  size?: "sm" | "lg";
+  /** "xl" is the hero portrait on the person page; "lg" a large rounded square; "sm" a circle. */
+  size?: "sm" | "lg" | "xl";
 }) {
   const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -279,8 +416,12 @@ function PersonPhoto({
   // there's nothing to choose from.
   const immichAvailable = useImmichAvailable();
   const photoUrl = person.photoPath ? `${publicBackendUrl}/uploads/${person.photoPath}` : null;
-  const dimensionClass = size === "lg" ? "size-24" : "size-16";
-  const roundingClass = size === "lg" ? "rounded-xl" : "rounded-full";
+  const dimensionClass = { sm: "size-16", lg: "size-24", xl: "size-28 sm:size-32" }[size];
+  const roundingClass = {
+    sm: "rounded-full",
+    lg: "rounded-xl",
+    xl: "rounded-2xl",
+  }[size];
   const { canEdit } = usePermissions();
 
   const upload = async (file: File) => {
@@ -403,7 +544,7 @@ function PersonPhotoAvatar({
 }: {
   person: PersonRow;
   photoUrl: string | null;
-  size: "sm" | "lg";
+  size: "sm" | "lg" | "xl";
   roundingClass: string;
   dimensionClass: string;
   uploading: boolean;
@@ -411,10 +552,20 @@ function PersonPhotoAvatar({
   const { formatName } = usePersonName();
   return (
     <>
-      <Avatar className={cn(dimensionClass, roundingClass)}>
+      <Avatar
+        className={cn(
+          dimensionClass,
+          roundingClass,
+          // The hero portrait stands off its blurred backdrop.
+          size === "xl" && "shadow-xl ring-4 ring-background/70",
+        )}
+      >
         {photoUrl && <AvatarImage src={photoUrl} alt={formatName(person)} />}
         <AvatarFallback
-          className={cn(size === "lg" ? "text-2xl" : "text-base", avatarColorClass(person.gender))}
+          className={cn(
+            size === "sm" ? "text-base" : size === "lg" ? "text-2xl" : "text-3xl",
+            avatarColorClass(person.gender),
+          )}
         >
           {initials(person)}
         </AvatarFallback>

@@ -55,8 +55,8 @@ export const Route = createFileRoute("/search")({
  * Full-text search across what people have written into the tree — notes,
  * citations, events, research notes and records — rather than names (the
  * People list searches those). The query lives in the URL, so a search can
- * be bookmarked, shared, and gone back to; the header's search box lands
- * here.
+ * be bookmarked, shared, and gone back to. Reached from the ⌘K palette's
+ * "search notes, citations and records for …" and the user menu.
  */
 function SearchPage() {
   const { t } = useTranslation();

@@ -439,7 +439,8 @@ Dark mode is a plain `.dark` class on `<html>`, driven by
 `"light"`/`"dark"` stored in `localStorage` always wins; absent one, the
 resolved theme follows `prefers-color-scheme` live via a `matchMedia` listener.
 `packages/ui/src/components/theme-toggle.tsx` is a ready-made toggle built on
-the hook; `apps/frontend/src/routes/__root.tsx` places it in the header.
+the hook; `apps/frontend/src/routes/-app-header.tsx` places it in the header
+(and the ⌘K palette offers the same switch).
 
 `next-themes` isn't needed: the FOUC it prevents is handled by an inline
 `<script>` in `__root.tsx`'s document `<head>`, before any stylesheet, that
@@ -509,13 +510,14 @@ a throwaway Playwright script checking `getComputedStyle` on the real DOM).
 ### Themes
 
 A theme is a name, 19 color tokens for light and 19 for dark (the CSS
-variables in packages/ui/src/styles.css), a heading and a body font, and a
-corner radius — `ThemeDefinition` in `@genealogy/core` (`theme.ts`). Five are
-built in, as data in code: Nova (the original look), Heritage, Fjord, Meadow
-and Ink. Admins make more on Settings → Appearance (stored in the `themes`
+variables in packages/ui/src/styles.css), a heading and a body font, a
+corner radius and a surface style (`solid` or `glass`, plus a 0–1 `frost`) —
+`ThemeDefinition` in `@genealogy/core` (`theme.ts`). Six are built in, as
+data in code: Aurora (glass, the default), Nova (the original look),
+Heritage, Fjord, Meadow and Ink. Admins make more on Settings → Appearance (stored in the `themes`
 table) and pick the family site's theme (`app_settings` "theme"); each member
 can choose their own on their profile (`user_profiles.theme_id`), which wins.
-`ThemeService` resolves member → site → Nova, skipping an id that no longer
+`ThemeService` resolves member → site → the default theme, skipping an id that no longer
 exists, so deleting a theme never breaks a page. Light/dark stays a separate,
 per-browser switch.
 
@@ -539,6 +541,59 @@ requested from Google. Tailwind's `font-sans` is the theme's body font, and
 headings plus card/dialog/popover titles take its heading font. The editor's
 live preview and the theme cards apply a theme to one element by setting its
 variables inline (`ThemeScope`, `themeVariables`).
+
+Glass is a surface style, not a separate kind of theme, so any theme —
+custom ones included — can be frosted. It's implemented once, in CSS:
+`themeVariables` also emits `--glass-*` variables (card and popover alpha, a
+`backdrop-filter` value, rim, shadow and a backdrop gradient built from the
+theme's own `--primary`/`--accent`/`--ring`), and the `glass-surface` /
+`glass-edge` utilities plus a rule on the vendor overlays' `data-slot`s in
+packages/ui/src/styles.css draw cards, the header, menus and dialogs from
+them. Pages don't change. Choices behind it:
+
+- **Variables, not a `data-surface` attribute.** A solid theme sets the same
+  variables to opaque/`none`, and inherited variables resolve to the nearest
+  theme — so a solid preview inside a glass page stays solid with no extra
+  selectors.
+- **`backdrop-filter: none` for solid.** Any filter value (even `blur(0)`)
+  creates a containing block for fixed descendants and a compositing layer
+  per surface; a solid theme renders exactly as before.
+- **Readability floors in code.** Cards never go below 58% opaque, overlays
+  (which float over arbitrary content) below 82%; frost is offered in three
+  tuned steps, not a free slider. `prefers-reduced-transparency` and
+  `prefers-contrast: more` force solid surfaces; a browser without
+  `backdrop-filter` gets near-opaque ones, since translucency without blur
+  is just hard to read.
+- **Tables, inputs and the tree chart aren't frosted themselves** — they sit
+  on a card's glass rather than adding their own.
+- **The static family site stays solid**: it uses the same theme variables
+  but none of the glass rules.
+
+### Motion
+
+No animation library: CSS utilities in packages/ui/src/styles.css
+(`hover-lift` for clickable cards only, `stagger-in` for card grids,
+`skeleton-shimmer` behind `Skeleton`/`LoadingPlaceholder`, a `drop-shadow`
+focus glow on the form controls' `data-slot`s), plus one Web Animations call
+for the page fade (`usePageEnterAnimation` in `__root.tsx`). The page fade
+deliberately isn't the router's `defaultViewTransition`: that also wraps
+search-param changes (every keystroke in the People filter), and skipping
+them needs `:active-view-transition-type`, which not every browser this
+project targets has. Every effect checks `prefers-reduced-motion`.
+
+### Navigation and the command palette
+
+The header (`routes/-app-header.tsx`) and the ⌘K palette
+(`routes/-command-palette.tsx`) read one list of pages, `useNavSections`
+(`routes/-nav-items.tsx`), gated as the pages are — so the bar, the mobile
+menu and the palette can't disagree about what a member can reach. The
+palette is `CommandPalette` in `@genealogy/ui`: Base UI's `Autocomplete`
+rendered `inline` and always open in a `Dialog` (the pattern in Base UI's
+own docs), not `cmdk` — Base UI is already the component layer, and its
+combobox already handles highlight, arrow keys and the ARIA wiring. People
+in the palette come from `person.list`, the same procedure as the person
+picker, so a Viewer sees exactly what the People page shows them. The
+mobile menu is `Sheet`, a `Dialog` styled as a side panel.
 
 ### Data loading: route loaders prefetch, Query owns the cache
 

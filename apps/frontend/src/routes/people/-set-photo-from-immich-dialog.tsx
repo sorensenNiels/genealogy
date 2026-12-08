@@ -1,6 +1,7 @@
 import { Button } from "@genealogy/ui/components/button";
 import { Dialog } from "@genealogy/ui/components/dialog";
 import { ImageCropDialog } from "@genealogy/ui/components/image-crop-dialog";
+import { LoadingPlaceholder } from "@genealogy/ui/components/skeleton";
 import { Tabs } from "@genealogy/ui/components/tabs";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -151,7 +152,7 @@ function PersonPhotosPicker({
   });
 
   if (photos.isPending) {
-    return <p className="mt-3 text-sm text-muted-foreground">{t("common.loading")}</p>;
+    return <LoadingPlaceholder label={t("common.loading")} className="mt-3" />;
   }
   if (!photos.data || photos.data.length === 0) {
     return (
@@ -185,7 +186,7 @@ function AllPhotosPicker({ onPick }: { onPick: (assetId: string) => void }) {
   return (
     <div className="mt-3 space-y-3">
       {assetsQuery.isPending ? (
-        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+        <LoadingPlaceholder label={t("common.loading")} />
       ) : assets.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {t("person.chooseFromImmichDialog.noLibraryPhotos")}

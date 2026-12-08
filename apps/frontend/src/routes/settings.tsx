@@ -37,6 +37,7 @@ import { RemoveButton } from "@genealogy/ui/components/remove-button";
 import { SaveButton } from "@genealogy/ui/components/save-button";
 import { SectionCard } from "@genealogy/ui/components/section-card";
 import { Select } from "@genealogy/ui/components/select";
+import { LoadingPlaceholder } from "@genealogy/ui/components/skeleton";
 import { Switch } from "@genealogy/ui/components/switch";
 import { useFormDirtyPending } from "@genealogy/ui/hooks/use-form-dirty-pending";
 import { cn } from "@genealogy/ui/lib/utils";
@@ -234,7 +235,7 @@ function PersonSettingsPanel() {
   return (
     <SectionCard title={t("settings.person.title")} description={t("settings.person.description")}>
       {settings.isPending ? (
-        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+        <LoadingPlaceholder label={t("common.loading")} />
       ) : settings.isError ? (
         <p className="text-sm text-destructive">{settings.error.message}</p>
       ) : (
@@ -602,7 +603,7 @@ function OverviewSettingsPanel() {
       description={t("settings.overview.description")}
     >
       {settings.isPending ? (
-        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+        <LoadingPlaceholder label={t("common.loading")} />
       ) : settings.isError ? (
         <p className="text-sm text-destructive">{settings.error.message}</p>
       ) : (
@@ -727,7 +728,7 @@ function PeopleListSettingsPanel() {
       description={t("settings.peopleList.description")}
     >
       {settings.isPending ? (
-        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+        <LoadingPlaceholder label={t("common.loading")} />
       ) : settings.isError ? (
         <p className="text-sm text-destructive">{settings.error.message}</p>
       ) : (
@@ -934,7 +935,7 @@ function RecordSettingsPanel({ options }: { options: ConfigurableOptionRow[] }) 
       description={t("settings.records.description")}
     >
       {settings.isPending ? (
-        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+        <LoadingPlaceholder label={t("common.loading")} />
       ) : settings.isError ? (
         <p className="text-sm text-destructive">{settings.error.message}</p>
       ) : (
@@ -1291,7 +1292,7 @@ function TreeSettingsPanel() {
   return (
     <SectionCard title={t("settings.tree.title")} description={t("settings.tree.description")}>
       {settings.isPending ? (
-        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+        <LoadingPlaceholder label={t("common.loading")} />
       ) : settings.isError ? (
         <p className="text-sm text-destructive">{settings.error.message}</p>
       ) : (

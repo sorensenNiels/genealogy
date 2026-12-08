@@ -1,8 +1,9 @@
 import { z } from "zod";
 
 /*
- * Themes: a named set of colors (light and dark), two fonts and a corner
- * radius, applied app-wide as CSS custom properties. The five built-ins live
+ * Themes: a named set of colors (light and dark), two fonts, a corner radius
+ * and a surface style (solid or frosted glass), applied app-wide as CSS
+ * custom properties. The five built-ins live
  * here as data; admins add custom ones (stored in the `themes` table). Every
  * value ends up inside a `<style>` element (see `themeToCss`), so the schemas
  * below are deliberately strict: a color must look like a CSS color and
@@ -129,11 +130,28 @@ export const FONTS = {
 export type FontKey = keyof typeof FONTS;
 export const fontKeySchema = z.enum(Object.keys(FONTS) as [FontKey, ...FontKey[]]);
 
+/**
+ * How cards, menus, dialogs and the header are drawn: `solid` is an opaque
+ * fill; `glass` is a translucent, blurred one over a soft gradient made from
+ * the theme's own colors. A closed, code-tied list like `FONTS` — each value
+ * is implemented in packages/ui/src/styles.css — so not a configurable
+ * option.
+ */
+export const THEME_SURFACES = ["solid", "glass"] as const;
+export type ThemeSurface = (typeof THEME_SURFACES)[number];
+
 export const themeDefinitionSchema = z.object({
   name: z.string().trim().min(1).max(60),
   fonts: z.object({ body: fontKeySchema, heading: fontKeySchema }),
   /** Corner radius in rem — 0 is square, 1 is very round. */
   radius: z.number().min(0).max(1.5),
+  surface: z.enum(THEME_SURFACES),
+  /**
+   * How frosted a glass surface is, 0–1: more blur and more see-through as
+   * it rises. Ignored by a solid theme. Capped well short of clear glass in
+   * `glassVariables`, so no value makes text unreadable.
+   */
+  frost: z.number().min(0).max(1),
   light: themeColorsSchema,
   dark: themeColorsSchema,
 });
@@ -154,6 +172,8 @@ const NOVA: ThemeDefinition = {
   name: "Nova",
   fonts: { body: "system", heading: "system" },
   radius: 0.625,
+  surface: "solid",
+  frost: 0.5,
   light: {
     background: "#f5f5f2",
     foreground: "oklch(0.129 0.042 264.695)",
@@ -203,6 +223,8 @@ const HERITAGE: ThemeDefinition = {
   name: "Heritage",
   fonts: { body: "literata", heading: "fraunces" },
   radius: 0.375,
+  surface: "solid",
+  frost: 0.5,
   light: {
     background: "oklch(0.972 0.014 85)",
     foreground: "oklch(0.25 0.03 45)",
@@ -252,6 +274,8 @@ const FJORD: ThemeDefinition = {
   name: "Fjord",
   fonts: { body: "inter", heading: "inter" },
   radius: 0.375,
+  surface: "solid",
+  frost: 0.5,
   light: {
     background: "oklch(0.975 0.006 240)",
     foreground: "oklch(0.22 0.03 250)",
@@ -301,6 +325,8 @@ const MEADOW: ThemeDefinition = {
   name: "Meadow",
   fonts: { body: "nunito", heading: "nunito" },
   radius: 1,
+  surface: "solid",
+  frost: 0.5,
   light: {
     background: "oklch(0.982 0.008 110)",
     foreground: "oklch(0.25 0.03 140)",
@@ -350,6 +376,8 @@ const INK: ThemeDefinition = {
   name: "Ink",
   fonts: { body: "lora", heading: "playfair-display" },
   radius: 0,
+  surface: "solid",
+  frost: 0.5,
   light: {
     background: "oklch(0.99 0 0)",
     foreground: "oklch(0.15 0 0)",
@@ -394,8 +422,63 @@ const INK: ThemeDefinition = {
   },
 };
 
+/**
+ * Light and airy: frosted glass panels over a soft teal-and-violet glow,
+ * a clean geometric sans. The default look.
+ */
+const AURORA: ThemeDefinition = {
+  name: "Aurora",
+  fonts: { body: "figtree", heading: "figtree" },
+  radius: 1,
+  surface: "glass",
+  frost: 0.5,
+  light: {
+    background: "oklch(0.965 0.014 240)",
+    foreground: "oklch(0.22 0.035 260)",
+    card: "oklch(1 0 0)",
+    "card-foreground": "oklch(0.22 0.035 260)",
+    popover: "oklch(1 0 0)",
+    "popover-foreground": "oklch(0.22 0.035 260)",
+    primary: "oklch(0.48 0.1 195)",
+    "primary-foreground": "oklch(0.985 0.005 200)",
+    secondary: "oklch(1 0 0 / 60%)",
+    "secondary-foreground": "oklch(0.26 0.035 260)",
+    muted: "oklch(0.94 0.012 250 / 70%)",
+    "muted-foreground": "oklch(0.47 0.03 260)",
+    accent: "oklch(0.86 0.07 300)",
+    "accent-foreground": "oklch(0.26 0.05 290)",
+    destructive: "oklch(0.57 0.22 25)",
+    "destructive-foreground": "oklch(0.985 0.005 200)",
+    border: "oklch(0.55 0.03 260 / 18%)",
+    input: "oklch(0.55 0.03 260 / 24%)",
+    ring: "oklch(0.72 0.11 205)",
+  },
+  dark: {
+    background: "oklch(0.17 0.03 265)",
+    foreground: "oklch(0.96 0.01 250)",
+    card: "oklch(0.25 0.03 265)",
+    "card-foreground": "oklch(0.96 0.01 250)",
+    popover: "oklch(0.25 0.03 265)",
+    "popover-foreground": "oklch(0.96 0.01 250)",
+    primary: "oklch(0.74 0.11 190)",
+    "primary-foreground": "oklch(0.18 0.03 230)",
+    secondary: "oklch(1 0 0 / 8%)",
+    "secondary-foreground": "oklch(0.96 0.01 250)",
+    muted: "oklch(1 0 0 / 7%)",
+    "muted-foreground": "oklch(0.74 0.025 255)",
+    accent: "oklch(0.42 0.1 300)",
+    "accent-foreground": "oklch(0.96 0.01 250)",
+    destructive: "oklch(0.7 0.18 22)",
+    "destructive-foreground": "oklch(0.98 0.005 250)",
+    border: "oklch(1 0 0 / 12%)",
+    input: "oklch(1 0 0 / 16%)",
+    ring: "oklch(0.62 0.12 210)",
+  },
+};
+
 /** The built-in themes, in the order they're offered. Ids are stable slugs. */
 export const BUILT_IN_THEMES: readonly ThemeEntry[] = [
+  { id: "aurora", builtIn: true, definition: AURORA },
   { id: "nova", builtIn: true, definition: NOVA },
   { id: "heritage", builtIn: true, definition: HERITAGE },
   { id: "fjord", builtIn: true, definition: FJORD },
@@ -403,23 +486,73 @@ export const BUILT_IN_THEMES: readonly ThemeEntry[] = [
   { id: "ink", builtIn: true, definition: INK },
 ];
 
-export const DEFAULT_THEME_ID = "nova";
+export const DEFAULT_THEME_ID = "aurora";
 
 /** The family site's theme, set by an admin — a member can choose their own instead (on their profile). */
 export const themeSettingsSchema = z.object({
   defaultThemeId: themeIdSchema.default(DEFAULT_THEME_ID),
 });
 export type ThemeSettings = z.infer<typeof themeSettingsSchema>;
-export const DEFAULT_THEME: ThemeEntry = BUILT_IN_THEMES[0]!;
-
 export function findBuiltInTheme(id: string): ThemeEntry | undefined {
   return BUILT_IN_THEMES.find((theme) => theme.id === id);
 }
 
+export const DEFAULT_THEME: ThemeEntry = findBuiltInTheme(DEFAULT_THEME_ID)!;
+
+/** Linear interpolation, for mapping `frost` onto a CSS range. */
+function mix(from: number, to: number, amount: number): number {
+  return Math.round((from + (to - from) * amount) * 10) / 10;
+}
+
+/**
+ * The `--glass-*` variables packages/ui/src/styles.css draws surfaces with.
+ * A solid theme sets them too, to their opaque, unblurred values, so a
+ * solid scope inside a glass one (a preview on the Settings page) is solid
+ * again rather than inheriting the page's glass. Everything here is built
+ * from numbers and the theme's own color variables, never free text.
+ *
+ * Alpha floors: cards never go below 58% opaque and menus/dialogs (which
+ * float over arbitrary content, not just the page's soft gradient) never
+ * below 82%, so text stays readable at the strongest frost.
+ */
+function glassVariables(theme: ThemeDefinition, mode: "light" | "dark"): Record<string, string> {
+  if (theme.surface === "solid") {
+    return {
+      "--glass-card-alpha": "100%",
+      "--glass-popover-alpha": "100%",
+      "--glass-filter": "none",
+      "--glass-edge": "var(--border)",
+      "--glass-shadow": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+      "--glass-backdrop": "none",
+    };
+  }
+  const frost = theme.frost;
+  const light = mode === "light";
+  const glow = light ? 1 : 0.7;
+  return {
+    "--glass-card-alpha": `${mix(82, 58, frost)}%`,
+    "--glass-popover-alpha": `${mix(94, 82, frost)}%`,
+    "--glass-filter": `blur(${mix(8, 24, frost)}px) saturate(${mix(1.3, 1.8, frost)})`,
+    // A bright rim and a top-edge highlight are what read as "glass" rather
+    // than just "faded"; in dark mode both are much fainter.
+    "--glass-edge": light ? "oklch(1 0 0 / 65%)" : "oklch(1 0 0 / 12%)",
+    "--glass-shadow": light
+      ? "inset 0 1px 0 0 oklch(1 0 0 / 75%), 0 10px 30px -12px oklch(0.3 0.05 260 / 22%)"
+      : "inset 0 1px 0 0 oklch(1 0 0 / 8%), 0 10px 30px -12px oklch(0 0 0 / 55%)",
+    // Three soft glows from the theme's own primary, ring and accent colors
+    // — so a custom glass theme gets a backdrop that matches it for free.
+    "--glass-backdrop": [
+      `radial-gradient(ellipse at 8% 0%, color-mix(in oklab, var(--primary) ${mix(0, mix(28, 34, frost), glow)}%, transparent) 0, transparent 55%)`,
+      `radial-gradient(ellipse at 95% 12%, color-mix(in oklab, var(--accent) ${mix(0, 70, glow)}%, transparent) 0, transparent 50%)`,
+      `radial-gradient(ellipse at 60% 100%, color-mix(in oklab, var(--ring) ${mix(0, 32, glow)}%, transparent) 0, transparent 60%)`,
+    ].join(", "),
+  };
+}
+
 /**
  * The CSS custom properties a theme sets for one mode — for an inline `style`
- * (the editor's live preview) or, via `themeToCss`, a stylesheet. Fonts and
- * radius are the same in both modes.
+ * (the editor's live preview) or, via `themeToCss`, a stylesheet. Fonts,
+ * radius and surface style are the same in both modes.
  */
 export function themeVariables(
   theme: ThemeDefinition,
@@ -431,6 +564,7 @@ export function themeVariables(
     "--radius": `${theme.radius}rem`,
     "--app-font-body": FONTS[theme.fonts.body].stack,
     "--app-font-heading": FONTS[theme.fonts.heading].stack,
+    ...glassVariables(theme, mode),
   };
 }
 

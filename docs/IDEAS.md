@@ -414,10 +414,10 @@ migration).
 - 💡 **Partial GEDCOM export.** Export a branch (ancestors or descendants of
   someone, N generations) instead of the whole tree, e.g. to share with a
   cousin. _Builds on:_ `treeAround`.
-- 💡 **Command palette.** One box (Ctrl+K) that finds people, sources, places,
-  albums and notes. Today the header search box opens full-text search, which
-  doesn't search names, and people are found on the People list. _Builds on:_
-  both searches.
+- 💡 **More in the command palette.** The ⌘K palette finds people, pages and
+  a few actions; sources, places, albums and notes could be listed in it too,
+  rather than one step away through "search notes, citations and records".
+  _Builds on:_ the palette and full-text search.
 - 💡 **Archive-trip mode.** A phone-friendly page for quickly adding a note, a
   photo or a citation at an archive or cemetery, to be tidied up later. It
   would be most useful if it worked offline and synced afterwards.

@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
  * dark scope also gets the `dark` class for the components' `dark:` styles.
  * (Inside a page that's itself in dark mode, a light scope still sees the
  * page's `.dark`, so a few `dark:`-only touches leak in — fine for a preview.)
+ * A glass theme's backdrop is painted here too, as the page's body paints it.
  */
 export function ThemeScope({
   theme,
@@ -32,7 +33,7 @@ export function ThemeScope({
       style={themeVariables(theme, mode) as CSSProperties}
       className={cn(
         mode === "dark" && "dark",
-        "bg-background font-sans text-foreground",
+        "bg-background [background-image:var(--glass-backdrop)] font-sans text-foreground",
         className,
       )}
     >
@@ -54,9 +55,9 @@ export function ThemeSwatches({ theme }: { theme: ThemeDefinition }) {
         <span
           key={mode}
           style={themeVariables(theme, mode) as CSSProperties}
-          className="block bg-background p-2.5"
+          className="block bg-background [background-image:var(--glass-backdrop)] p-2.5"
         >
-          <span className="block rounded-md border bg-card p-2 text-card-foreground">
+          <span className="block rounded-md border glass-edge glass-surface p-2 text-card-foreground">
             <span
               className="block text-lg leading-none"
               style={{ fontFamily: "var(--app-font-heading)" }}
@@ -110,9 +111,13 @@ export function ThemePicker<T extends string>({
         ...themes.map((theme) => ({
           value: theme.id as T,
           label: theme.definition.name,
-          description: theme.builtIn
-            ? themeFontsLabel(theme.definition)
-            : `${t("appearance.custom")} · ${themeFontsLabel(theme.definition)}`,
+          description: [
+            !theme.builtIn && t("appearance.custom"),
+            theme.definition.surface === "glass" && t("appearance.surface.glass"),
+            themeFontsLabel(theme.definition),
+          ]
+            .filter(Boolean)
+            .join(" · "),
           preview: <ThemeSwatches theme={theme.definition} />,
         })),
       ]}
@@ -130,7 +135,7 @@ export function ThemeLivePreview({ theme }: { theme: ThemeDefinition }) {
           <p className="mb-2 text-xs text-muted-foreground uppercase">
             {mode === "light" ? t("appearance.light") : t("appearance.dark")}
           </p>
-          <div className="space-y-3 rounded-lg border bg-card p-4 text-card-foreground">
+          <div className="space-y-3 rounded-lg border glass-edge glass-surface p-4 text-card-foreground">
             <h3 className="text-lg font-semibold">Karen Hansdatter</h3>
             <p className="text-sm">
               {t("appearance.previewText")} <span className="text-muted-foreground">1850–1921</span>

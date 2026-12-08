@@ -1,61 +1,25 @@
 /// <reference types="vite/client" />
 import { themeToCss, type MemberRole } from "@genealogy/core";
-import { Avatar, AvatarFallback } from "@genealogy/ui/components/avatar";
-import { Badge } from "@genealogy/ui/components/badge";
-import { Button } from "@genealogy/ui/components/button";
-import {
-  DropdownMenu,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-} from "@genealogy/ui/components/dropdown-menu";
-import { Input } from "@genealogy/ui/components/input";
-import { ThemeToggle } from "@genealogy/ui/components/theme-toggle";
 import { cn } from "@genealogy/ui/lib/utils";
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import {
   HeadContent,
-  Link,
   Outlet,
   Scripts,
   ClientOnly,
   createRootRouteWithContext,
   redirect,
   useRouterState,
-  useNavigate,
 } from "@tanstack/react-router";
-import {
-  BellIcon,
-  CheckIcon,
-  ChevronDownIcon,
-  LanguagesIcon,
-  LogOutIcon,
-  NotebookTextIcon,
-  SearchIcon,
-  SettingsIcon,
-  UserIcon,
-  UsersIcon,
-  WrenchIcon,
-  XIcon,
-} from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { I18nextProvider, useTranslation } from "react-i18next";
+import { I18nextProvider } from "react-i18next";
 
 import { createI18nInstance, type SupportedLanguage } from "../i18n/create-i18n-instance";
-import { authClient, useSession } from "../lib/auth-client";
-import { useImmichAvailable } from "../lib/immich-status";
-import { useOptimisticMutation } from "../lib/optimistic";
-import { roleOf, usePermissions } from "../lib/permissions";
+import { roleOf } from "../lib/permissions";
 import { activeThemeQuery, personSettingsQuery } from "../lib/queries";
-import {
-  deleteAllNotifications,
-  deleteNotification,
-  listNotifications,
-  markAllNotificationsRead,
-  markNotificationRead,
-} from "../server/functions/notification.functions";
-import { getMyLanguage, updateProfile } from "../server/functions/profile.functions";
+import { getMyLanguage } from "../server/functions/profile.functions";
 import { getSession } from "../server/functions/session.functions";
+import { AppHeader } from "./-app-header";
 
 import appCss from "../styles.css?url";
 
@@ -77,18 +41,24 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   // pass the way dark mode's `use-theme.ts` placeholder-then-fix hook does:
   // translated text flashing from English to Danish after hydration would
   // be far more jarring than a one-frame icon flip.
-  beforeLoad: async ({ location }): Promise<{ language: SupportedLanguage; role: MemberRole }> => {
+  //
+  // And the member's name, for the Overview's greeting — from the session
+  // already read here, so it's in the server-rendered page rather than
+  // appearing once the browser's own session check answers.
+  beforeLoad: async ({
+    location,
+  }): Promise<{ language: SupportedLanguage; role: MemberRole; userName: string | null }> => {
     // The login page and an invitation link are the only pages a visitor
     // without an account can reach.
     if (location.pathname === "/login" || location.pathname.startsWith("/invite/")) {
-      return { language: "en", role: "viewer" };
+      return { language: "en", role: "viewer", userName: null };
     }
     const session = await getSession();
     if (!session) {
       throw redirect({ to: "/login" });
     }
     const language = await getMyLanguage();
-    return { language, role: roleOf(session) };
+    return { language, role: roleOf(session), userName: session.user.name };
   },
   head: () => ({
     meta: [
@@ -258,16 +228,7 @@ function isNoScrollPath(pathname: string): boolean {
   return pathname === "/tree";
 }
 
-// A pill highlight rather than just a color/weight change, so the current
-// section is easy to spot at a glance rather than needing a second look.
-const NAV_LINK_CLASS =
-  "rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
-const NAV_LINK_ACTIVE_PROPS = {
-  className: "rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-foreground",
-};
-
 function RootLayout() {
-  const { t } = useTranslation();
   // The page that's actually on screen, not the one being navigated to:
   // `useLocation()` switches the moment a navigation starts, while `<Outlet />`
   // keeps showing the old page until the new route has loaded — so a width
@@ -282,50 +243,23 @@ function RootLayout() {
   const isNoScroll = isNoScrollPath(pathname);
   const headerRef = useRef<HTMLElement>(null);
   useHeaderHeightVariable(headerRef);
+  const mainRef = useRef<HTMLElement>(null);
+  usePageEnterAnimation(mainRef, pathname);
 
   return (
+    // No background of its own: <body> paints the page color and, for a
+    // glass theme, the gradient backdrop — a fill here would hide it.
     <div
       className={cn(
-        "bg-background text-foreground",
+        "text-foreground",
         isNoScroll ? "flex h-screen flex-col overflow-hidden" : "min-h-screen",
       )}
     >
       {/* Sticky, so the navigation stays in reach on a long page; z-40 keeps
           it over page content but under dialogs and popovers (z-50). */}
-      <header ref={headerRef} className="sticky top-0 z-40 border-b bg-card print:hidden">
-        <div className="h-0.75 bg-primary" aria-hidden="true" />
-        <nav className="flex w-full items-center gap-6 px-6 py-4">
-          <span className="font-semibold text-primary">{t("nav.brand")}</span>
-          <span className="flex items-center gap-1">
-            <Link
-              to="/"
-              className={NAV_LINK_CLASS}
-              activeProps={NAV_LINK_ACTIVE_PROPS}
-              activeOptions={{ exact: true }}
-            >
-              {t("nav.overview")}
-            </Link>
-            <Link to="/people" className={NAV_LINK_CLASS} activeProps={NAV_LINK_ACTIVE_PROPS}>
-              {t("nav.people")}
-            </Link>
-            <Link to="/tree" className={NAV_LINK_CLASS} activeProps={NAV_LINK_ACTIVE_PROPS}>
-              {t("nav.tree")}
-            </Link>
-            <PhotosNavLink />
-          </span>
-          <span className="ml-auto flex items-center gap-3">
-            <HeaderSearch />
-            <NotificationsBell />
-            <ToolsLink />
-            <SettingsLink />
-            <ThemeToggle />
-            <LanguageMenu />
-            <UserMenu />
-            <SignInLink />
-          </span>
-        </nav>
-      </header>
+      <AppHeader ref={headerRef} />
       <main
+        ref={mainRef}
         className={cn(
           "mx-auto px-6 py-8",
           isFullWidth ? "w-full" : "max-w-5xl",
@@ -336,6 +270,36 @@ function RootLayout() {
       </main>
     </div>
   );
+}
+
+/**
+ * Fades the page in, rising slightly, whenever the path changes — the new
+ * page's content, once it has rendered (`pathname` is the resolved one, see
+ * RootLayout). Web Animations rather than a `key` on <main>, which would
+ * remount the page, or the router's View Transitions, which would also run
+ * on every search-param change (each keystroke in the People filter) in
+ * browsers that can't tell the two apart. Not on the first render — the
+ * server-rendered page is already there — nor under reduced motion.
+ */
+function usePageEnterAnimation(ref: RefObject<HTMLElement | null>, pathname: string) {
+  // Starts as the current path, so the first render doesn't animate.
+  const previous = useRef(pathname);
+  useEffect(() => {
+    if (previous.current === pathname) return;
+    previous.current = pathname;
+    const element = ref.current;
+    if (!element || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // No cleanup cancelling it: a navigation mid-fade starts a new
+    // animation that replaces this one, and a StrictMode effect re-run would
+    // otherwise cancel the fade and then skip it as "same path".
+    element.animate(
+      [
+        { opacity: 0, transform: "translateY(6px)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 240, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+    );
+  }, [ref, pathname]);
 }
 
 /**
@@ -359,385 +323,4 @@ function useHeaderHeightVariable(ref: RefObject<HTMLElement | null>) {
       root.style.removeProperty("--app-header-height");
     };
   }, [ref]);
-}
-
-const NOTIFICATIONS_KEY = ["notifications"];
-type NotificationRow = Awaited<ReturnType<typeof listNotifications>>[number];
-
-/**
- * Polled, not pushed — this app has no real-time channel (no WebSocket/SSE;
- * see "Long-running work: BullMQ + a shared Redis" in TECH_STACK.md). A
- * backup takes anywhere from seconds to minutes, so a short poll interval
- * is responsive enough without adding a new transport for one feature.
- */
-const NOTIFICATIONS_POLL_INTERVAL_MS = 15_000;
-
-function NotificationsBell() {
-  const { t } = useTranslation();
-  const { data: session, isPending: sessionPending } = useSession();
-  const queryClient = useQueryClient();
-  const notifications = useQuery({
-    queryKey: NOTIFICATIONS_KEY,
-    queryFn: () => listNotifications(),
-    refetchInterval: NOTIFICATIONS_POLL_INTERVAL_MS,
-    enabled: !!session,
-  });
-  // Read state (and the badge count) changes on click, not after the round
-  // trip — see `useOptimisticMutation`.
-  const markReadMutation = useOptimisticMutation({
-    mutationFn: markNotificationRead,
-    queryKey: NOTIFICATIONS_KEY,
-    update: (items: NotificationRow[], { data }) =>
-      items.map((item) => (item.id === data.id ? { ...item, isRead: true } : item)),
-  });
-  const markAllReadMutation = useOptimisticMutation({
-    mutationFn: () => markAllNotificationsRead(),
-    queryKey: NOTIFICATIONS_KEY,
-    update: (items: NotificationRow[]) => items.map((item) => ({ ...item, isRead: true })),
-  });
-  const deleteMutation = useMutation({
-    mutationFn: deleteNotification,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
-  });
-  const deleteAllMutation = useMutation({
-    mutationFn: deleteAllNotifications,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
-  });
-
-  if (sessionPending || !session) {
-    return null;
-  }
-
-  const items = notifications.data ?? [];
-  const unreadCount = items.filter((item) => !item.isRead).length;
-
-  return (
-    <DropdownMenu
-      trigger={
-        <Button
-          variant="ghost"
-          size="icon"
-          className="relative"
-          aria-label={t("nav.notifications")}
-        >
-          <BellIcon className="size-5" aria-hidden="true" />
-          {unreadCount > 0 && (
-            <Badge
-              variant="destructive"
-              className="absolute -top-1 -right-1 h-4 min-w-4 justify-center rounded-full px-1 text-[10px]"
-            >
-              {unreadCount}
-            </Badge>
-          )}
-        </Button>
-      }
-      className="w-80"
-      header={
-        <DropdownMenuLabel className="mb-1 flex items-center justify-between border-b font-normal text-muted-foreground">
-          {t("nav.notifications")}
-          <span className="flex items-center gap-2">
-            {unreadCount > 0 && (
-              <button
-                type="button"
-                className="text-xs text-primary hover:underline"
-                onClick={() => markAllReadMutation.mutate()}
-              >
-                {t("notifications.markAllRead")}
-              </button>
-            )}
-            {items.length > 0 && (
-              <button
-                type="button"
-                className="text-xs text-primary hover:underline"
-                onClick={() => deleteAllMutation.mutate()}
-              >
-                {t("notifications.deleteAll")}
-              </button>
-            )}
-          </span>
-        </DropdownMenuLabel>
-      }
-    >
-      {items.length === 0 ? (
-        <DropdownMenuItem disabled>{t("notifications.nothingYet")}</DropdownMenuItem>
-      ) : (
-        items.map((item) => (
-          <DropdownMenuItem
-            key={item.id}
-            className="items-start gap-0.5"
-            onClick={() => {
-              if (!item.isRead) {
-                markReadMutation.mutate({ data: { id: item.id } });
-              }
-              // A file download (Content-Disposition: attachment), not a
-              // page — a plain navigation is enough to trigger the
-              // browser's save dialog, same as tools.tsx's download link.
-              if (item.actionUrl) {
-                window.location.href = item.actionUrl;
-              }
-            }}
-          >
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className={cn("text-sm", !item.isRead && "font-medium")}>{item.title}</span>
-              {item.body && <span className="text-xs text-muted-foreground">{item.body}</span>}
-            </span>
-            <button
-              type="button"
-              aria-label={t("notifications.delete")}
-              className="shrink-0 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
-              // Stops the click from reaching the menu item underneath, so a
-              // delete doesn't also run the item's own onClick
-              // (mark-as-read/navigate) first.
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={(event) => {
-                event.stopPropagation();
-                deleteMutation.mutate({ data: { id: item.id } });
-              }}
-            >
-              <XIcon className="size-3.5" aria-hidden="true" />
-            </button>
-          </DropdownMenuItem>
-        ))
-      )}
-    </DropdownMenu>
-  );
-}
-
-/**
- * Only shown while Immich is available — it's optional infrastructure on
- * its own server, and every photo/album feature is turned off without it
- * (see `useImmichStatus`). The status query is a signed-in-only procedure,
- * so it isn't even asked until there's a session.
- */
-function PhotosNavLink() {
-  const { data: session } = useSession();
-  return session ? <PhotosNavLinkWhenAvailable /> : null;
-}
-
-function PhotosNavLinkWhenAvailable() {
-  const { t } = useTranslation();
-  if (!useImmichAvailable()) return null;
-  return (
-    <Link to="/photos" className={NAV_LINK_CLASS} activeProps={NAV_LINK_ACTIVE_PROPS}>
-      {t("nav.photos")}
-    </Link>
-  );
-}
-
-/**
- * Full-text search from anywhere: Enter opens /search with the query, where
- * the results (and a bigger box) are. Signed-in only, like the search
- * procedure itself, and left out on /search, which has its own box.
- */
-function HeaderSearch() {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const { data: session } = useSession();
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const [query, setQuery] = useState("");
-  if (!session || pathname === "/search") return null;
-  return (
-    <search className="hidden md:block">
-      <form
-        className="relative"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const q = query.trim();
-          setQuery("");
-          void navigate({ to: "/search", search: q ? { q } : {} });
-        }}
-      >
-        <SearchIcon
-          className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <Input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t("search.headerPlaceholder")}
-          aria-label={t("search.label")}
-          className="h-8 w-48 pl-8"
-        />
-      </form>
-    </search>
-  );
-}
-
-function ToolsLink() {
-  const { t } = useTranslation();
-  const { data: session, isPending } = useSession();
-  const { isAdmin } = usePermissions();
-
-  if (isPending || !session || !isAdmin) {
-    return null;
-  }
-
-  return (
-    <Link
-      to="/tools"
-      className="text-muted-foreground hover:text-foreground"
-      activeProps={{ className: "text-foreground" }}
-      aria-label={t("nav.tools")}
-    >
-      <WrenchIcon className="size-5" aria-hidden="true" />
-    </Link>
-  );
-}
-
-function SettingsLink() {
-  const { t } = useTranslation();
-  const { data: session, isPending } = useSession();
-  const { isAdmin } = usePermissions();
-
-  if (isPending || !session || !isAdmin) {
-    return null;
-  }
-
-  return (
-    <Link
-      to="/settings"
-      className="text-muted-foreground hover:text-foreground"
-      activeProps={{ className: "text-foreground" }}
-      aria-label={t("nav.settings")}
-    >
-      <SettingsIcon className="size-5" aria-hidden="true" />
-    </Link>
-  );
-}
-
-function SignInLink() {
-  const { t } = useTranslation();
-  const { data: session, isPending } = useSession();
-
-  if (isPending || session) {
-    return null;
-  }
-
-  return (
-    <Link to="/login" className="text-sm text-muted-foreground hover:text-foreground">
-      {t("nav.signIn")}
-    </Link>
-  );
-}
-
-/**
- * Each language is named in itself ("Dansk", not "Danish"), so someone who
- * can't read the current UI language can still find their own — which is
- * why these aren't translation keys.
- */
-const LANGUAGE_NAMES: Record<SupportedLanguage, string> = { en: "English", da: "Dansk" };
-
-/**
- * Instant-apply, like `ThemeToggle`: `changeLanguage` re-renders every
- * `useTranslation()` consumer immediately, and `updateProfile` persists the
- * choice to the account (and refreshes the `lang` cookie the
- * backend-error-translation link reads) in the background. `i18n.language` is
- * the single source of truth — `beforeLoad` already seeded it from the
- * account. Hidden when signed out, like `UserMenu`, since the preference
- * lives on the account.
- */
-function LanguageMenu() {
-  const { t, i18n } = useTranslation();
-  const { data: session, isPending } = useSession();
-  const updateProfileMutation = useMutation({ mutationFn: updateProfile });
-
-  if (isPending || !session) {
-    return null;
-  }
-
-  const current: SupportedLanguage = i18n.language === "da" ? "da" : "en";
-
-  return (
-    <DropdownMenu
-      trigger={
-        <Button
-          variant="ghost"
-          className="gap-1.5 px-2"
-          aria-label={t("nav.language", { language: LANGUAGE_NAMES[current] })}
-        >
-          <LanguagesIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-          <span className="text-sm font-medium uppercase">{current}</span>
-        </Button>
-      }
-    >
-      {(Object.keys(LANGUAGE_NAMES) as SupportedLanguage[]).map((language) => (
-        <DropdownMenuItem
-          key={language}
-
-          onClick={() => {
-            if (language === current) return;
-            void i18n.changeLanguage(language);
-            updateProfileMutation.mutate({ data: { language } });
-          }}
-        >
-          <CheckIcon
-            className={cn("size-4", language !== current && "invisible")}
-            aria-hidden="true"
-          />
-          <span lang={language}>{LANGUAGE_NAMES[language]}</span>
-        </DropdownMenuItem>
-      ))}
-    </DropdownMenu>
-  );
-}
-
-/** Replaces the old separate Profile icon + name + Sign out button with one trigger. */
-function UserMenu() {
-  const { t } = useTranslation();
-  const { data: session, isPending } = useSession();
-  const navigate = useNavigate();
-  const { isAdmin } = usePermissions();
-
-  if (isPending || !session) {
-    return null;
-  }
-
-  const initial = session.user.name.trim().charAt(0).toUpperCase() || "?";
-
-  return (
-    <DropdownMenu
-      trigger={
-        <Button variant="ghost" className="gap-2 px-2">
-          <Avatar className="size-6">
-            <AvatarFallback className="text-xs">{initial}</AvatarFallback>
-          </Avatar>
-          <span className="text-sm font-medium">{session.user.name}</span>
-          <ChevronDownIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-        </Button>
-      }
-      header={
-        <DropdownMenuLabel className="mb-1 border-b font-normal text-muted-foreground">
-          {session.user.email}
-        </DropdownMenuLabel>
-      }
-    >
-      <DropdownMenuItem onClick={() => navigate({ to: "/profile" })}>
-        <UserIcon className="size-4" aria-hidden="true" />
-        {t("userMenu.profileSettings")}
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => navigate({ to: "/notes" })}>
-        <NotebookTextIcon className="size-4" aria-hidden="true" />
-        {t("userMenu.myNotes")}
-      </DropdownMenuItem>
-      {isAdmin && (
-        <DropdownMenuItem onClick={() => navigate({ to: "/members" })}>
-          <UsersIcon className="size-4" aria-hidden="true" />
-          {t("userMenu.members")}
-        </DropdownMenuItem>
-      )}
-      <DropdownMenuSeparator />
-      <DropdownMenuItem
-        onClick={async () => {
-          await authClient.signOut();
-          // beforeLoad only re-checks the session on navigation, so without
-          // this the page would just sit there failing every query with 401.
-          await navigate({ to: "/login" });
-        }}
-      >
-        <LogOutIcon className="size-4" aria-hidden="true" />
-        {t("userMenu.signOut")}
-      </DropdownMenuItem>
-    </DropdownMenu>
-  );
 }

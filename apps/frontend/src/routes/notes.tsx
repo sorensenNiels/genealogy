@@ -7,6 +7,7 @@ import { MarkdownEditor } from "@genealogy/ui/components/markdown-editor";
 import { RemoveButton } from "@genealogy/ui/components/remove-button";
 import { SaveButton } from "@genealogy/ui/components/save-button";
 import { SectionCard } from "@genealogy/ui/components/section-card";
+import { LoadingPlaceholder } from "@genealogy/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { PencilIcon, PlusIcon } from "lucide-react";
@@ -61,7 +62,7 @@ function NotesRoute() {
         </FormDialog>
       </div>
 
-      {notes.isPending && <p className="text-sm text-muted-foreground">{t("common.loading")}</p>}
+      {notes.isPending && <LoadingPlaceholder label={t("common.loading")} />}
       {notes.isError && (
         <p className="text-sm text-destructive">
           {t("notes.loadError", { message: notes.error.message })}

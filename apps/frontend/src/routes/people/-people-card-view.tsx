@@ -34,7 +34,7 @@ export function PeopleCardView({
   }
 
   return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+    <div className="grid stagger-in grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
       {people.map((person) => (
         <PersonCard key={person.id} person={person} family={familyLine?.(person) ?? null} />
       ))}
@@ -55,7 +55,7 @@ function PersonCard({ person, family }: { person: PersonListItem; family: string
       params={{ personId: person.id }}
       className="block rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
-      <Card className="h-full items-center gap-3 py-6 text-center transition-shadow hover:shadow-md">
+      <Card className="h-full hover-lift items-center gap-3 py-6 text-center">
         {/* The tree's gender badge on the avatar's corner: it keeps the
             centered name balanced, and still says the gender once a photo
             hides the initials' colour. */}

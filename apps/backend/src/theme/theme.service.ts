@@ -25,7 +25,7 @@ export interface ThemeState {
  * Built-in themes (code, `BUILT_IN_THEMES`) and admins' custom ones (the
  * `themes` table), the site default (`app_settings` "theme") and each
  * member's own choice (`user_profiles.theme_id`). Whichever applies is
- * resolved here — member's choice, else the site's, else Nova — and an id
+ * resolved here — member's choice, else the site's, else the default (Aurora) — and an id
  * that no longer exists (a deleted custom theme) just falls through to the
  * next, so a stale reference never breaks the page.
  */
@@ -55,7 +55,7 @@ export class ThemeService {
     return { themes: list, siteDefaultId, myThemeId };
   }
 
-  /** The theme to show: the member's own, else the site's, else Nova. `userId` is null before sign-in. */
+  /** The theme to show: the member's own, else the site's, else the default (Aurora). `userId` is null before sign-in. */
   async active(userId: string | null): Promise<ThemeEntry> {
     const candidates = [
       userId ? await this.myThemeId(userId) : null,
@@ -89,7 +89,7 @@ export class ThemeService {
 
   /**
    * Deletes a custom theme. Anyone using it — the site default, or members
-   * who picked it — moves back: the site to Nova, members to the site
+   * who picked it — moves back: the site to the default (Aurora), members to the site
    * default (their choice is cleared rather than left dangling).
    */
   async remove(id: string): Promise<void> {

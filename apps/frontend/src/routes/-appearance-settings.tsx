@@ -3,6 +3,7 @@ import { Button } from "@genealogy/ui/components/button";
 import { Dialog } from "@genealogy/ui/components/dialog";
 import { RemoveButton } from "@genealogy/ui/components/remove-button";
 import { SectionCard } from "@genealogy/ui/components/section-card";
+import { LoadingPlaceholder } from "@genealogy/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PencilIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
@@ -30,7 +31,7 @@ export function AppearanceSettingsPanel() {
   const removeMutation = useMutation({ mutationFn: removeTheme, onSuccess: invalidate });
 
   if (!state.data) {
-    return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>;
+    return <LoadingPlaceholder label={t("common.loading")} />;
   }
   const { themes, siteDefaultId } = state.data;
   const custom = themes.filter((theme) => !theme.builtIn);

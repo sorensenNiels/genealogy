@@ -43,7 +43,30 @@
     "settings": "Settings",
     "notifications": "Notifications",
     "language": "Language: {{language}}",
-    "signIn": "Sign in"
+    "signIn": "Sign in",
+    "main": "Main",
+    "notes": "Notes",
+    "admin": "Administration",
+    "openMenu": "Open menu",
+    "search": "Search people and pages…",
+    "fullTextSearch": "Search notes and records"
+  },
+  "palette": {
+    "title": "Search and commands",
+    "placeholder": "Search people, pages and actions…",
+    "people": "People",
+    "pages": "Pages",
+    "actions": "Actions",
+    "empty": "No matches",
+    "searching": "Searching…",
+    "fullText": "Search notes, citations and records for “{{query}}”",
+    "darkMode": "Switch to dark mode",
+    "lightMode": "Switch to light mode",
+    "themeKeywords": "theme appearance dark light",
+    "language": "Switch language to {{language}}",
+    "hintSelect": "open",
+    "hintMove": "move",
+    "hintClose": "close"
   },
   "notifications": {
     "markAllRead": "Mark all read",
@@ -53,7 +76,6 @@
   },
   "userMenu": {
     "profileSettings": "Profile settings",
-    "myNotes": "My Notes",
     "signOut": "Sign out",
     "members": "Members"
   },
@@ -701,6 +723,14 @@
     }
   },
   "overview": {
+    "hero": {
+      "welcome": "Welcome, {{name}}",
+      "welcomeAnonymous": "Welcome",
+      "summary_one": "{{people}} person in the tree, the earliest born in {{from}}.",
+      "summary_other": "{{people}} people in the tree, the earliest born in {{from}}.",
+      "summaryNoSpan_one": "{{people}} person in the tree.",
+      "summaryNoSpan_other": "{{people}} people in the tree."
+    },
     "backendTitle": "Backend",
     "checking": "Checking…",
     "unreachable": "Unreachable: {{message}}",
@@ -949,6 +979,13 @@
       "researchCompleteness": "Research completeness",
       "redacted": "Living — details hidden",
       "redactedHint": "As a viewer you see living people by name only."
+    },
+    "hero": {
+      "family": "Closest family",
+      "parent": "Parent",
+      "spouse": "Spouse",
+      "children_one": "{{count}} child",
+      "children_other": "{{count}} children"
     },
     "photo": {
       "change": "Change photo",
@@ -1594,6 +1631,17 @@
     "headingFont": "Heading font",
     "bodyFont": "Body font",
     "corners": "Corners",
+    "surface": {
+      "label": "Surfaces",
+      "solid": "Solid",
+      "glass": "Glass"
+    },
+    "frost": {
+      "label": "Frost",
+      "subtle": "Subtle",
+      "medium": "Medium",
+      "strong": "Strong"
+    },
     "colors": "Colors",
     "preview": "Preview",
     "invalid": "Some colors aren't valid CSS colors yet — use #rrggbb or a function such as oklch(…).",
@@ -1606,7 +1654,7 @@
     "noCustomThemes": "No custom themes yet.",
     "editTheme": "Edit {{name}}",
     "editTitle": "Edit theme",
-    "removeDescription": "Anyone using it goes back to the family site's theme; if it is the site's theme, the site goes back to Nova.",
+    "removeDescription": "Anyone using it goes back to the family site's theme; if it is the site's theme, the site goes back to Aurora.",
     "myTheme": "Theme",
     "sameAsSite": "Same as the family site"
   },
@@ -1664,7 +1712,6 @@
     "description": "Searches what has been written into the tree — notes, citations, events, places, research notes and records. To find someone by name, use People.",
     "label": "Search notes, citations and records",
     "placeholder": "Words to look for, e.g. \"Brande skifte\"",
-    "headerPlaceholder": "Search…",
     "tooShort": "Type at least two characters.",
     "searching": "Searching…",
     "noResults": "Nothing matches \"{{query}}\".",

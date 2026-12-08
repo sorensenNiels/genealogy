@@ -86,7 +86,6 @@ export class SettingsService {
     return settings;
   }
 
-  /** The family site's theme. A saved value that no longer parses falls back to Nova. */
   async getPeopleListSettings(): Promise<PeopleListSettings> {
     return parsePeopleListSettings(await this.readSection(appSettingsKeys.peopleList));
   }
@@ -105,6 +104,7 @@ export class SettingsService {
     return this.getOverviewSettings();
   }
 
+  /** The family site's theme. A saved value that no longer parses falls back to the default theme (Aurora). */
   async getThemeSettings(): Promise<ThemeSettings> {
     const parsed = themeSettingsSchema.safeParse(
       (await this.readSection(appSettingsKeys.theme)) ?? {},

@@ -9,9 +9,11 @@ import { Button, buttonVariants } from "@genealogy/ui/components/button";
 import { Checkbox } from "@genealogy/ui/components/checkbox";
 import { Popover } from "@genealogy/ui/components/popover";
 import { SectionCard } from "@genealogy/ui/components/section-card";
+import { LoadingPlaceholder } from "@genealogy/ui/components/skeleton";
 import { SortableGrid } from "@genealogy/ui/components/sortable-grid";
+import { cn } from "@genealogy/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
 import { LayoutGridIcon, MoveIcon, NetworkIcon, UsersIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -126,6 +128,7 @@ function Overview() {
 
   return (
     <div className="space-y-4">
+      <OverviewHero />
       {arranging ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-3">
           <p className="text-sm text-muted-foreground">{t("overview.arrangeHelp")}</p>
@@ -177,13 +180,126 @@ function Overview() {
       ) : (
         // Full width (see `isFullWidthPath` in __root.tsx): more columns as the
         // window widens, so the cards don't stretch into long thin strips.
-        <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        <div className="grid stagger-in gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {cards.map((card) => (
             <OverviewCardView key={card} card={card} />
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * The Overview's opening: a greeting, the tree in one sentence, the two
+ * places most visits go next, and four headline figures as glass tiles.
+ * The figures are `familyAtAGlance` — prefetched by the loader and shared
+ * with the "family at a glance" card, so this costs no extra request; that
+ * card keeps the rest (birthplaces, the span, the earliest person). Shown
+ * whether or not that card is: these are plain counts, the same for every
+ * role. The sentence names only the earliest birth year, not the span —
+ * for a Viewer the span leaves out the living, so it wouldn't describe the
+ * same people as the count.
+ */
+function OverviewHero() {
+  const { t, i18n } = useTranslation();
+  const { userName } = useRouteContext({ from: "__root__" });
+  const glance = useQuery(familyAtAGlanceQuery());
+  const firstName = userName?.trim().split(/\s+/)[0];
+  const number = new Intl.NumberFormat(i18n.language);
+  const data = glance.data;
+
+  const tiles = data
+    ? [
+        { label: t("overview.familyAtAGlance.people"), value: data.people, to: "/people" as const },
+        { label: t("overview.familyAtAGlance.surnames"), value: data.surnames },
+        { label: t("overview.familyAtAGlance.sources"), value: data.sources },
+        { label: t("overview.familyAtAGlance.photos"), value: data.photos },
+      ]
+    : [];
+
+  return (
+    <section
+      aria-labelledby="overview-hero-title"
+      className="relative overflow-hidden rounded-2xl border glass-edge glass-surface"
+    >
+      <div
+        aria-hidden="true"
+        className="hero-backdrop pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage:
+            "radial-gradient(ellipse at 0% 0%, color-mix(in oklab, var(--primary) 22%, transparent), transparent 55%), radial-gradient(ellipse at 100% 100%, color-mix(in oklab, var(--accent) 55%, transparent), transparent 55%)",
+        }}
+      />
+      <div className="relative flex flex-col gap-6 p-6 sm:p-8 lg:flex-row lg:items-end lg:justify-between">
+        <div className="max-w-xl space-y-3">
+          <h1 id="overview-hero-title" className="text-3xl font-bold tracking-tight sm:text-4xl">
+            {firstName
+              ? t("overview.hero.welcome", { name: firstName })
+              : t("overview.hero.welcomeAnonymous")}
+          </h1>
+          {data && (
+            <p className="text-muted-foreground">
+              {data.earliestBirthYear !== null
+                ? t("overview.hero.summary", {
+                    count: data.people,
+                    people: number.format(data.people),
+                    from: data.earliestBirthYear,
+                  })
+                : t("overview.hero.summaryNoSpan", {
+                    count: data.people,
+                    people: number.format(data.people),
+                  })}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Link to="/people" className={buttonVariants({ size: "sm" })}>
+              <UsersIcon /> {t("nav.people")}
+            </Link>
+            <Link to="/tree" className={buttonVariants({ variant: "outline", size: "sm" })}>
+              <NetworkIcon /> {t("nav.tree")}
+            </Link>
+          </div>
+        </div>
+        {tiles.length > 0 && (
+          <ul
+            aria-label={t("overview.familyAtAGlance.title")}
+            className="grid stagger-in grid-cols-2 gap-3 sm:grid-cols-4"
+          >
+            {tiles.map((tile) => {
+              // Label first in reading order ("People, 1,284"), shown under the figure.
+              const body = (
+                <>
+                  <span className="text-xs text-muted-foreground">{tile.label}</span>
+                  <span className="text-2xl font-semibold tabular-nums">
+                    {number.format(tile.value)}
+                  </span>
+                </>
+              );
+              const tileClass =
+                "flex h-full min-w-28 flex-col-reverse gap-0.5 rounded-xl border border-(--glass-edge) bg-background/40 px-4 py-3";
+              return (
+                <li key={tile.label}>
+                  {tile.to ? (
+                    <Link
+                      to={tile.to}
+                      className={cn(
+                        tileClass,
+                        "hover-lift focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                      )}
+                    >
+                      {body}
+                    </Link>
+                  ) : (
+                    <div className={tileClass}>{body}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -282,7 +398,7 @@ function YourPlaceCard() {
   return (
     <SectionCard title={t("overview.line.title")} description={t("overview.line.description")}>
       {line.isPending ? (
-        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+        <LoadingPlaceholder label={t("common.loading")} />
       ) : line.isError ? (
         <p className="text-sm text-destructive">{line.error.message}</p>
       ) : line.data === null ? (
@@ -377,7 +493,7 @@ function ContinueCard() {
       description={t("overview.continue.description")}
     >
       {lastTree.isPending || recent.isPending ? (
-        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+        <LoadingPlaceholder label={t("common.loading")} />
       ) : lastTree.isError || recent.isError ? (
         <p className="text-sm text-destructive">{(lastTree.error ?? recent.error)?.message}</p>
       ) : nothingYet ? (
