@@ -53,6 +53,9 @@ export class MailService {
           host,
           port: config.getOrThrow("SMTP_PORT"),
           secure: config.getOrThrow("SMTP_PORT") === 465,
+          // Without this, nodemailer falls back to plaintext (password included)
+          // when the server doesn't offer STARTTLS.
+          requireTLS: config.getOrThrow("SMTP_PORT") === 587,
           auth: config.get<string>("SMTP_USER")
             ? { user: config.get<string>("SMTP_USER"), pass: config.get<string>("SMTP_PASS") }
             : undefined,
