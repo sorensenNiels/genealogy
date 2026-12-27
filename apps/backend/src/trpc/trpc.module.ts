@@ -8,7 +8,6 @@ import { ExternalIdModule } from "../external-id/external-id.module.js";
 import { GedcomModule } from "../gedcom/gedcom.module.js";
 import { ImmichModule } from "../immich/immich.module.js";
 import { IntegrityModule } from "../integrity/integrity.module.js";
-import { MailModule } from "../mail/mail.module.js";
 import { MembersModule } from "../members/members.module.js";
 import { NotificationModule } from "../notification/notification.module.js";
 import { OverviewModule } from "../overview/overview.module.js";
@@ -35,7 +34,6 @@ import { TrpcRouter } from "./trpc.router.js";
     ResearchNoteModule,
     SearchModule,
     UserNoteModule,
-    MailModule,
     NotificationModule,
     OverviewModule,
 

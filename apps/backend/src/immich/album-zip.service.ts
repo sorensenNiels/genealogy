@@ -3,7 +3,7 @@ import { createWriteStream } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
-import { finished } from "node:stream/promises";
+import { pipeline } from "node:stream/promises";
 
 import { InjectQueue } from "@nestjs/bullmq";
 import { BadRequestException, Injectable, Logger } from "@nestjs/common";
@@ -70,7 +70,7 @@ export class AlbumZipService {
     await this.queue.add(GENERATE_ALBUM_ZIP_JOB, { userId, ...(albumId ? { albumId } : {}) });
   }
 
-  /** Called only by `AlbumZipProcessor`. Throws on failure — left to BullMQ's own retry, same as `BackupService.createDump`. */
+  /** Called only by `AlbumZipProcessor`. Throws on failure, which fails the job; it isn't retried. */
   async generateZips(userId: string, albumId?: string): Promise<void> {
     const { assetIds, label } = await this.resolveJobScope(albumId);
     if (assetIds.length === 0) return; // Nothing left to zip — the source album/library was emptied after enqueueing.
@@ -101,7 +101,7 @@ export class AlbumZipService {
 
     try {
       const { body } = await this.immich.downloadArchive(assetIds, `${label}${suffix}.zip`);
-      await finished(Readable.fromWeb(body).pipe(createWriteStream(path)));
+      await pipeline(Readable.fromWeb(body), createWriteStream(path));
     } catch (error) {
       // Same reasoning as BackupService.createDump: nothing else ever looks
       // at a partial file with no notification pointing at it.

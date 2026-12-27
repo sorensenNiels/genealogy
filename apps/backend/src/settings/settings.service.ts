@@ -33,16 +33,7 @@ import { asc, count, eq, max } from "drizzle-orm";
 import type { Pool } from "pg";
 
 import { DRIZZLE, PG_POOL } from "../database/database.module.js";
-
-/** Postgres SQLSTATE 23505 — a `UNIQUE`/primary-key constraint was violated. */
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "23505"
-  );
-}
+import { isUniqueViolation } from "../database/unique-violation.js";
 
 @Injectable()
 export class SettingsService {

@@ -19,7 +19,10 @@ const EXACT: Record<string, string> = {
   "Invalid download id": "Ugyldigt download-id",
   "No file uploaded": "Ingen fil uploadet",
   "Only image or video files are accepted": "Kun billede- eller videofiler accepteres",
-  "Only image files are accepted": "Kun billedfiler accepteres",
+  "Only JPEG, PNG, WebP or GIF images are accepted":
+    "Kun JPEG-, PNG-, WebP- eller GIF-billeder accepteres",
+  "This would make someone their own ancestor": "Det ville gøre en person til sin egen ane",
+  "Invalid album id": "Ugyldigt album-id",
   "Immich is not configured": "Immich er ikke konfigureret",
   "Immich returned an empty archive response": "Immich returnerede et tomt arkivsvar",
   "Either immichPersonId or newImmichPersonName is required":

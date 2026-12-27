@@ -506,11 +506,15 @@ function AddRelative({
       onOpenChange={(next) => {
         if (!next) {
           setMode("search");
+          linkParentMutation.reset();
         }
       }}
     >
       {(close) => (
         <div className="space-y-3">
+          {linkParentMutation.error && (
+            <p className="text-sm text-destructive">{linkParentMutation.error.message}</p>
+          )}
           {kind !== "spouse" && (
             <Select
               aria-label={t("person.family.parentage")}

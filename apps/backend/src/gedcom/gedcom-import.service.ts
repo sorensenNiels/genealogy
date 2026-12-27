@@ -39,6 +39,7 @@ import { and, asc, eq } from "drizzle-orm";
 import type { Pool } from "pg";
 
 import { DRIZZLE, PG_POOL } from "../database/database.module.js";
+import { isUniqueViolation } from "../database/unique-violation.js";
 import { generatePublicId } from "../person/public-id.js";
 import { SettingsService } from "../settings/settings.service.js";
 
@@ -443,11 +444,4 @@ function chunked<T>(rows: T[]): T[][] {
     result.push(rows.slice(start, start + INSERT_CHUNK_SIZE));
   }
   return result;
-}
-
-/** Postgres SQLSTATE 23505, unwrapped from Drizzle's `DrizzleQueryError.cause` — see the copy in person.service.ts for why both places are checked. */
-function isUniqueViolation(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  const { code, cause } = error as { code?: unknown; cause?: { code?: unknown } };
-  return code === "23505" || cause?.code === "23505";
 }

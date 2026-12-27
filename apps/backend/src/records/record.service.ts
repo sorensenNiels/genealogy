@@ -14,25 +14,27 @@ import {
 import {
   addParentOf,
   addSpouseOf,
+  allParentOfEdges,
   associations,
   birthEvents,
   citations,
   configurableOptions,
   createDatabase,
+  createsParentLoop,
   inGraphTransaction,
-  parentsOf,
   personEvents,
   persons,
   recordPeople,
   records,
   recordSearches,
+  removeSpouseOf,
   spousesOf,
   unions,
   type Database,
   type RecordPersonRow,
   type RecordRow,
 } from "@genealogy/db";
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Pool, PoolClient } from "pg";
 
@@ -441,7 +443,7 @@ export class RecordService {
         if (row.associationId) await this.removeAssociation(tx, row.associationId);
       }
       if (record.unionId)
-        await this.releaseUnion(tx, record.unionId, record.createdUnion, record.sourceId);
+        await this.releaseUnion(tx, client, record.unionId, record.createdUnion, record.sourceId);
       await tx.delete(records).where(eq(records.id, id));
     });
   }
@@ -552,7 +554,8 @@ export class RecordService {
         ((current.personAId === groom && current.personBId === bride) ||
           (current.personAId === bride && current.personBId === groom));
       if (!samePair) {
-        if (current) await this.releaseUnion(tx, unionId, created, previous?.sourceId ?? null);
+        if (current)
+          await this.releaseUnion(tx, client, unionId, created, previous?.sourceId ?? null);
         unionId = null;
         created = false;
       }
@@ -562,15 +565,7 @@ export class RecordService {
       const [open] = await tx
         .select({ id: unions.id })
         .from(unions)
-        .where(
-          and(
-            or(
-              and(eq(unions.personAId, groom), eq(unions.personBId, bride)),
-              and(eq(unions.personAId, bride), eq(unions.personBId, groom)),
-            ),
-            isNull(unions.endDate),
-          ),
-        )
+        .where(and(betweenCouple(groom, bride), isNull(unions.endDate)))
         .limit(1);
       if (open) {
         unionId = open.id;
@@ -611,7 +606,7 @@ export class RecordService {
     return unionId && groom ? { id: unionId, personId: groom } : null;
   }
 
-  /** The record's implied family links, minus those the graph already has. */
+  /** The record's implied family links, minus those the graph already has or that would make someone their own ancestor. */
   private async missingLinks(
     type: RecordType,
     rows: ReadonlyArray<{ role: string; personId: string | null }>,
@@ -620,12 +615,16 @@ export class RecordService {
     const options = client ? { client } : {};
     const candidates = relationshipCandidates(type, rows);
     const missing: RelationshipCandidate[] = [];
+    if (candidates.length === 0) return missing;
+    const parentLinks = await allParentOfEdges(this.pool, options);
     for (const candidate of candidates) {
       if (candidate.kind === "parent") {
-        // eslint-disable-next-line no-await-in-loop
-        const parents = await parentsOf(this.pool, candidate.childId, options);
-        if (!parents.some((parent) => parent.personId === candidate.parentId))
-          missing.push(candidate);
+        const { parentId, childId } = candidate;
+        const exists = parentLinks.some(
+          (link) => link.parentId === parentId && link.childId === childId,
+        );
+        const added = { parentId, childId, parentage: impliedParentage(type) };
+        if (!exists && !createsParentLoop(parentLinks, added)) missing.push(candidate);
       } else {
         // eslint-disable-next-line no-await-in-loop
         const spouses = await spousesOf(this.pool, candidate.aId, options);
@@ -656,12 +655,13 @@ export class RecordService {
    */
   private async releaseUnion(
     tx: Tx,
+    client: PoolClient,
     unionId: string,
     created: boolean,
     sourceId: string | null,
   ): Promise<void> {
     if (created) {
-      await this.removeUnion(tx, unionId);
+      await this.removeUnion(tx, client, unionId);
     } else if (sourceId) {
       await tx
         .delete(citations)
@@ -675,12 +675,26 @@ export class RecordService {
     }
   }
 
-  /** A union this record created, with its citations; its witnesses' roles are removed too. */
-  private async removeUnion(tx: Tx, unionId: string): Promise<void> {
+  /**
+   * A union this record created, with its citations; its witnesses' roles are
+   * removed too, and the couple's spouse link unless another union backs it.
+   */
+  private async removeUnion(tx: Tx, client: PoolClient, unionId: string): Promise<void> {
     await tx
       .delete(citations)
       .where(and(eq(citations.factType, "union"), eq(citations.factId, unionId)));
-    await tx.delete(unions).where(eq(unions.id, unionId));
+    const [removed] = await tx
+      .delete(unions)
+      .where(eq(unions.id, unionId))
+      .returning({ aId: unions.personAId, bId: unions.personBId });
+    if (!removed) return;
+    const [other] = await tx
+      .select({ id: unions.id })
+      .from(unions)
+      .where(betweenCouple(removed.aId, removed.bId))
+      .limit(1);
+    // shortcut: a bare spouse link added by hand before the record goes too, store who made it if that's ever missed
+    if (!other) await removeSpouseOf(this.pool, removed.aId, removed.bId, { client });
   }
 
   /**
@@ -727,6 +741,18 @@ export class RecordService {
   }
 }
 
+/** Any union between these two, whichever of them is person A. */
+function betweenCouple(oneId: string, otherId: string) {
+  return or(
+    and(eq(unions.personAId, oneId), eq(unions.personBId, otherId)),
+    and(eq(unions.personAId, otherId), eq(unions.personBId, oneId)),
+  );
+}
+
+function impliedParentage(type: RecordType): "birth" | "unknown" {
+  return type === "baptism" ? "birth" : "unknown";
+}
+
 /** A suggested family link, made — parentage "birth" at a baptism, "unknown" from anything else. */
 export async function applyLink(
   pool: Pool,
@@ -735,9 +761,13 @@ export async function applyLink(
   client: PoolClient,
 ): Promise<void> {
   if (link.kind === "parent") {
-    await addParentOf(pool, link.parentId, link.childId, type === "baptism" ? "birth" : "unknown", {
-      client,
-    });
+    const { parentId, childId } = link;
+    const parentage = impliedParentage(type);
+    const links = await allParentOfEdges(pool, { client });
+    if (createsParentLoop(links, { parentId, childId, parentage })) {
+      throw new BadRequestException("This would make someone their own ancestor");
+    }
+    await addParentOf(pool, parentId, childId, parentage, { client });
   } else {
     await addSpouseOf(pool, link.aId, link.bId, { client });
   }

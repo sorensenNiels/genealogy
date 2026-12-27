@@ -66,10 +66,7 @@ export interface ParentEdge {
 }
 
 /**
- * Direct parents only, with the parentage recorded on each edge. Separate from
- * `ancestorsOf` because that walk can span several generations through several
- * edges, each with its own `parentage` — there is no single value to report
- * for a multi-hop ancestor, only for a direct parent.
+ * Direct parents only, with the parentage recorded on each edge.
  */
 export async function parentsOf(
   pool: Pool,
@@ -92,9 +89,7 @@ export interface ChildEdge {
 }
 
 /**
- * Direct children only, mirroring `parentsOf` in the other direction — used by
- * `treeAround`'s downward walk, which needs the `parentage` on each edge (unlike
- * `descendantsOf`, which only reports generation distance from the root).
+ * Direct children only, mirroring `parentsOf` in the other direction.
  */
 export async function childrenOf(
   pool: Pool,
@@ -176,46 +171,6 @@ export async function personsWithRelations(
     { ...options, params: { ids: personIds } },
   );
   return new Set(rows.map((row) => row.id));
-}
-
-/**
- * Everyone's ancestors at their closest generation (1 = parents), walked one
- * generation at a time with a seen-set rather than a variable-length match:
- * `ancestorsOf`'s `[:PARENT_OF*1..N]` enumerates every *path*, and with
- * pedigree collapse (cousins marrying, common in rural parishes) the paths
- * multiply with each generation; this visits each ancestor once. A cycle in
- * bad data just stops at the seen-set. One query per generation reached.
- */
-export async function ancestorsByGeneration(
-  pool: Pool,
-  personId: string,
-  maxGenerations = 25,
-  options: Pick<CypherOptions, "client" | "graph"> = {},
-): Promise<PedigreeNode[]> {
-  const depth = clampDepth(maxGenerations);
-  const seen = new Set([personId]);
-  const result: PedigreeNode[] = [];
-  let frontier = [personId];
-  for (let generation = 1; generation <= depth && frontier.length > 0; generation += 1) {
-    // One generation depends on the last, so these can't run in parallel.
-    // eslint-disable-next-line no-await-in-loop
-    const rows = await cypher<{ parentId: string }>(
-      pool,
-      `UNWIND $ids AS cid
-       MATCH (parent:Person)-[:PARENT_OF]->(:Person {id: cid})
-       RETURN DISTINCT parent.id AS parentId`,
-      ["parentId"],
-      { ...options, params: { ids: frontier } },
-    );
-    frontier = [];
-    for (const { parentId } of rows) {
-      if (seen.has(parentId)) continue;
-      seen.add(parentId);
-      result.push({ personId: parentId, generation });
-      frontier.push(parentId);
-    }
-  }
-  return result;
 }
 
 /**
@@ -340,29 +295,6 @@ export async function allParentOfEdges(
 }
 
 /**
- * Every `PARENT_OF` edge whose both ends are among `personIds` — the links a
- * walk outward from one person can miss between people it did collect: the
- * tree view walks down by asking only the root (then their children, ...)
- * for children, so a spouse it picked up has no edges to the couple's
- * children until this fills them in.
- */
-export async function parentEdgesAmong(
-  pool: Pool,
-  personIds: readonly string[],
-  options: Pick<CypherOptions, "client" | "graph"> = {},
-): Promise<{ parentId: string; childId: string; parentage: Parentage }[]> {
-  if (personIds.length < 2) return [];
-  return cypher<{ parentId: string; childId: string; parentage: Parentage }>(
-    pool,
-    `MATCH (parent:Person)-[r:PARENT_OF]->(child:Person)
-     WHERE parent.id IN $ids AND child.id IN $ids
-     RETURN parent.id AS parentId, child.id AS childId, r.parentage AS parentage`,
-    ["parentId", "childId", "parentage"],
-    { ...options, params: { ids: [...personIds] } },
-  );
-}
-
-/**
  * Every `SPOUSE_OF` edge, once per pair (`addSpouseOf` only ever writes one
  * directed edge) — the GEDCOM exporter needs these on top of `unions` rows,
  * since a couple can be linked as spouses with no union recorded at all.
@@ -464,46 +396,90 @@ function chunks<T>(items: readonly T[], size: number): T[][] {
   return result;
 }
 
+/** Step- and foster-parents are family, but not a line of descent. */
+const NOT_DESCENT: ReadonlySet<string> = new Set(["step", "foster"]);
+
 /**
- * Walks up the tree. `maxGenerations` is capped rather than optional because a
- * badly-sourced tree can contain a cycle (a person recorded as their own
- * ancestor), and an unbounded variable-length match would never return.
- *
- * Only biological and adoptive links are followed; step and foster links are
- * relationships but not descent paths.
+ * Everyone above ("up") or below ("down") a person, each once and at their
+ * closest generation (1 = parents or children). The seen-set is what makes
+ * this safe: a cycle in bad data just stops, and pedigree collapse (cousins
+ * marrying) can't multiply the work the way matching every path would.
  */
-export async function ancestorsOf(
-  pool: Pool,
-  personId: string,
-  maxGenerations = 10,
-  options: Pick<CypherOptions, "client" | "graph"> = {},
-): Promise<PedigreeNode[]> {
-  const depth = clampDepth(maxGenerations);
-  const rows = await cypher<{ ancestor: AgeVertex<PersonNodeProps>; generation: number }>(
-    pool,
-    `MATCH path = (ancestor:Person)-[:PARENT_OF*1..${depth}]->(:Person {id: $id})
-     RETURN ancestor, length(path) AS generation`,
-    ["ancestor", "generation"],
-    { ...options, params: { id: personId } },
-  );
-  return toPedigree(rows, "ancestor");
+export function walkLineage(
+  links: readonly TreeEdge[],
+  startId: string,
+  direction: "up" | "down",
+  maxGenerations = Infinity,
+): PedigreeNode[] {
+  // Links by the end the walk starts from: the child going up, the parent going down.
+  const linksFrom = new Map<string, TreeEdge[]>();
+  for (const link of links) {
+    const from = direction === "up" ? link.childId : link.parentId;
+    const group = linksFrom.get(from);
+    if (group) group.push(link);
+    else linksFrom.set(from, [link]);
+  }
+  const seen = new Set([startId]);
+  const result: PedigreeNode[] = [];
+  let frontier = [startId];
+  for (let generation = 1; generation <= maxGenerations && frontier.length > 0; generation += 1) {
+    const next: string[] = [];
+    for (const id of frontier) {
+      for (const link of linksFrom.get(id) ?? []) {
+        const personId = direction === "up" ? link.parentId : link.childId;
+        if (seen.has(personId)) continue;
+        seen.add(personId);
+        result.push({ personId, generation });
+        next.push(personId);
+      }
+    }
+    frontier = next;
+  }
+  return result;
 }
 
-export async function descendantsOf(
+/**
+ * Whether adding this parent link would make someone their own ancestor. A
+ * step- or foster-parent link never does: a man's stepdaughter really can
+ * marry his father.
+ */
+export function createsParentLoop(links: readonly TreeEdge[], added: TreeEdge): boolean {
+  if (added.parentId === added.childId) return true;
+  if (NOT_DESCENT.has(added.parentage)) return false;
+  const descent = links.filter((link) => !NOT_DESCENT.has(link.parentage));
+  return walkLineage(descent, added.parentId, "up").some((node) => node.personId === added.childId);
+}
+
+/**
+ * A person's ancestors, not counting step- and foster-parents. Reads every
+ * parent link and walks them in memory: AGE has no index on a person's id, so
+ * one query per generation (let alone per person) scans the graph each time,
+ * while all the links of 5,000 people take about 10 ms.
+ */
+export async function ancestorsByGeneration(pool: Pool, personId: string): Promise<PedigreeNode[]> {
+  return descentFrom(pool, personId, "up");
+}
+
+/** The mirror of `ancestorsByGeneration`. */
+export async function descendantsByGeneration(
   pool: Pool,
   personId: string,
-  maxGenerations = 10,
-  options: Pick<CypherOptions, "client" | "graph"> = {},
 ): Promise<PedigreeNode[]> {
-  const depth = clampDepth(maxGenerations);
-  const rows = await cypher<{ descendant: AgeVertex<PersonNodeProps>; generation: number }>(
-    pool,
-    `MATCH path = (:Person {id: $id})-[:PARENT_OF*1..${depth}]->(descendant:Person)
-     RETURN descendant, length(path) AS generation`,
-    ["descendant", "generation"],
-    { ...options, params: { id: personId } },
+  return descentFrom(pool, personId, "down");
+}
+
+async function descentFrom(
+  pool: Pool,
+  personId: string,
+  direction: "up" | "down",
+): Promise<PedigreeNode[]> {
+  const links = await allParentOfEdges(pool);
+  return walkLineage(
+    links.filter((link) => !NOT_DESCENT.has(link.parentage)),
+    personId,
+    direction,
+    25,
   );
-  return toPedigree(rows, "descendant");
 }
 
 export interface TreeEdge {
@@ -541,144 +517,66 @@ export interface TreeGraph {
  * who are both blood relatives, or where only one side is, still render next
  * to each other) — see docs/FEATURES.md's "Tree & visualization" entry.
  *
- * Walks one generation at a time in JS via `parentsOf`/`childrenOf` rather
- * than a single variable-length Cypher `MATCH ... -[:PARENT_OF*1..N]->`,
- * deliberately: AGE's `agtype` decoding (`parseAgtype`) only handles a single
- * vertex/edge/path value per column, not the `nodes(path)`/`relationships(path)`
- * list form a path-based query would need to report every intermediate edge —
- * see the comment on `AGTYPE_ANNOTATION` in age.ts. This costs a query per
- * generation instead of one, which is fine at the depths a tree view renders.
+ * Reads every link in two queries and walks them in memory — see
+ * `ancestorsByGeneration` for why.
  */
 export async function treeAround(
   pool: Pool,
   personId: string,
   ancestorGenerations: number,
   descendantGenerations: number,
-  options: Pick<CypherOptions, "client" | "graph"> = {},
 ): Promise<TreeGraph> {
-  const upDepth = clampGenerations(ancestorGenerations);
-  const downDepth = clampGenerations(descendantGenerations);
+  const [parentLinks, spouseLinks] = await Promise.all([
+    allParentOfEdges(pool),
+    allSpouseOfEdges(pool),
+  ]);
+  return treeFrom(parentLinks, spouseLinks, personId, ancestorGenerations, descendantGenerations);
+}
 
-  const personIds = new Set<string>([personId]);
-  const parentEdgeKeys = new Set<string>();
-  const parentEdges: TreeEdge[] = [];
+/** `treeAround`, given the graph's links. */
+export function treeFrom(
+  parentLinks: readonly TreeEdge[],
+  spouseLinks: ReadonlyArray<{ aId: string; bId: string }>,
+  personId: string,
+  ancestorGenerations: number,
+  descendantGenerations: number,
+): TreeGraph {
+  const up = walkLineage(parentLinks, personId, "up", ancestorGenerations);
+  const down = walkLineage(parentLinks, personId, "down", descendantGenerations);
+  // The last generation reached was found, but not asked for its own links.
+  const askedIn = (nodes: PedigreeNode[], generations: number): string[] =>
+    generations < 1
+      ? []
+      : [
+          personId,
+          ...nodes.filter((node) => node.generation < generations).map((node) => node.personId),
+        ];
 
-  const walk = async <TEdge extends { personId: string; parentage: Parentage }>(
-    startGenerations: number,
-    fetchEdges: (id: string) => Promise<TEdge[]>,
-    toTreeEdge: (frontierId: string, edge: TEdge) => TreeEdge,
-  ): Promise<Set<string>> => {
-    const queriedIds = new Set<string>();
-    let frontier = [personId];
-    for (let generation = 0; generation < startGenerations && frontier.length > 0; generation++) {
-      // Each generation's frontier must be resolved before the next can be
-      // computed from it — not parallelizable across generations.
-      // eslint-disable-next-line no-await-in-loop
-      const results = await Promise.all(
-        frontier.map(async (id) => ({ id, edges: await fetchEdges(id) })),
-      );
-      const next = new Set<string>();
-      for (const { id, edges } of results) {
-        queriedIds.add(id);
-        for (const edge of edges) {
-          const treeEdge = toTreeEdge(id, edge);
-          const key = `${treeEdge.parentId}->${treeEdge.childId}`;
-          if (!parentEdgeKeys.has(key)) {
-            parentEdgeKeys.add(key);
-            parentEdges.push(treeEdge);
-          }
-          personIds.add(edge.personId);
-          next.add(edge.personId);
-        }
-      }
-      frontier = [...next];
-    }
-    return queriedIds;
-  };
-
-  const parentsKnownIds = await walk(
-    upDepth,
-    (id) => parentsOf(pool, id, options),
-    (childId, edge) => ({ parentId: edge.personId, childId, parentage: edge.parentage }),
-  );
-  const childrenKnownIds = await walk(
-    downDepth,
-    (id) => childrenOf(pool, id, options),
-    (parentId, edge) => ({ parentId, childId: edge.personId, parentage: edge.parentage }),
-  );
-
-  const spouseEdgeKeys = new Set<string>();
-  const spouseEdges: Array<[string, string]> = [];
-  const spouseResults = await Promise.all(
-    [...personIds].map(async (id) => ({ id, spouses: await spousesOf(pool, id, options) })),
-  );
-  for (const { id, spouses } of spouseResults) {
-    for (const spouse of spouses) {
-      const key = [id, spouse.personId].toSorted().join("|");
-      if (spouseEdgeKeys.has(key)) continue;
-      spouseEdgeKeys.add(key);
-      spouseEdges.push([id, spouse.personId]);
-      personIds.add(spouse.personId);
-    }
+  const collected = new Set([personId, ...[...up, ...down].map((node) => node.personId)]);
+  const personIds = new Set(collected);
+  const spouseEdges = new Map<string, [string, string]>();
+  for (const { aId, bId } of spouseLinks) {
+    if (!collected.has(aId) && !collected.has(bId)) continue;
+    spouseEdges.set([aId, bId].toSorted().join("|"), [aId, bId]);
+    personIds.add(aId).add(bId);
   }
 
-  // The walks only follow edges from the people they queried, so a spouse
-  // collected above has no edges to the couple's children yet (nor a child's
-  // spouse to the grandchildren). Fill in every parent link between people
-  // already collected — without collecting anyone new, so the tree's reach
-  // is unchanged.
-  for (const edge of await parentEdgesAmong(pool, [...personIds], options)) {
-    const key = `${edge.parentId}->${edge.childId}`;
-    if (parentEdgeKeys.has(key)) continue;
-    parentEdgeKeys.add(key);
-    parentEdges.push(edge);
+  // Every link between two people collected, not just the ones walked: a
+  // spouse picked up beside the root would otherwise look childless.
+  const parentEdges = new Map<string, TreeEdge>();
+  for (const link of parentLinks) {
+    if (personIds.has(link.parentId) && personIds.has(link.childId)) {
+      parentEdges.set(`${link.parentId}->${link.childId}`, link);
+    }
   }
 
   return {
     personIds: [...personIds],
-    parentEdges,
-    spouseEdges,
-    parentsKnownIds: [...parentsKnownIds],
-    childrenKnownIds: [...childrenKnownIds],
+    parentEdges: [...parentEdges.values()],
+    spouseEdges: [...spouseEdges.values()],
+    parentsKnownIds: askedIn(up, ancestorGenerations),
+    childrenKnownIds: askedIn(down, descendantGenerations),
   };
-}
-
-/**
- * The depth is spliced into the Cypher text because AGE will not accept a bound
- * parameter inside a variable-length pattern, so it must be a trusted integer.
- */
-function clampDepth(requested: number): number {
-  if (!Number.isInteger(requested) || requested < 1) {
-    throw new Error(`maxGenerations must be a positive integer, got ${requested}`);
-  }
-  return Math.min(requested, 25);
-}
-
-/** Like `clampDepth`, but 0 is valid — `treeAround` walks generation by generation in JS, not Cypher. */
-function clampGenerations(requested: number): number {
-  if (!Number.isInteger(requested) || requested < 0) {
-    throw new Error(`generations must be a non-negative integer, got ${requested}`);
-  }
-  return Math.min(requested, 25);
-}
-
-function toPedigree<K extends string>(
-  rows: Array<Record<K, AgeVertex<PersonNodeProps>> & { generation: number }>,
-  key: K,
-): PedigreeNode[] {
-  // Pedigree collapse (cousins marrying) means the same person can be reached
-  // by several paths. Keep the shortest, which is the closest relationship.
-  const closest = new Map<string, number>();
-  for (const row of rows) {
-    const id = row[key].properties.id;
-    const existing = closest.get(id);
-    if (existing === undefined || row.generation < existing) {
-      closest.set(id, row.generation);
-    }
-  }
-  return [...closest.entries()]
-    .map(([personId, generation]) => ({ personId, generation }))
-    .toSorted((a, b) => a.generation - b.generation || a.personId.localeCompare(b.personId));
 }
 
 /** Runs relational and graph writes together so the two halves cannot diverge. */

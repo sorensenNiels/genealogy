@@ -505,8 +505,26 @@ export class ImmichService {
     return result.assets;
   }
 
+  /** Every match for `filter`, across all pages — one call returns 250 at most unless `size` (max 1000) says otherwise. */
+  private async searchAllAssets(filter: Record<string, unknown>): Promise<ImmichAsset[]> {
+    const assets: ImmichAsset[] = [];
+    let cursor: string | null = null;
+    do {
+      // Each page's cursor comes from the previous page's response — sequential by design.
+      // eslint-disable-next-line no-await-in-loop
+      const page: { items: ImmichAsset[]; nextCursor: string | null } = await this.searchMetadata({
+        ...filter,
+        size: 1000,
+        ...(cursor ? { cursor } : {}),
+      });
+      assets.push(...page.items);
+      cursor = page.nextCursor;
+    } while (cursor);
+    return assets;
+  }
+
   /**
-   * One `/search/metadata` call per id, not one call with the whole array —
+   * One `/search/metadata` search per id, not one search with the whole array —
    * Immich's `personIds` filter is an intersection (assets containing every
    * listed person together), not a union, so a single combined call would
    * silently drop photos for a person with more than one linked cluster
@@ -514,9 +532,9 @@ export class ImmichService {
    */
   private async assetsForPersonIds(immichPersonIds: string[]): Promise<ImmichAsset[]> {
     const results = await Promise.all(
-      immichPersonIds.map((personId) => this.searchMetadata({ personIds: [personId] })),
+      immichPersonIds.map((personId) => this.searchAllAssets({ personIds: [personId] })),
     );
-    return results.flatMap((result) => result.items);
+    return results.flat();
   }
 
   private async metadataByAlbumId(): Promise<Map<string, AlbumMetadata>> {
@@ -1005,7 +1023,7 @@ export class ImmichService {
   }
 
   async albumAssets(albumId: string): Promise<ImmichAsset[]> {
-    return (await this.searchMetadata({ albumIds: [albumId] })).items;
+    return this.searchAllAssets({ albumIds: [albumId] });
   }
 
   /**
@@ -1149,7 +1167,7 @@ export class ImmichService {
 
   /**
    * Called only by `ImmichFaceScanProcessor`. Walks every asset in the
-   * library (`searchMetadata` with no filters) and asks Immich to re-run its
+   * library (`searchAllAssets` with no filters) and asks Immich to re-run its
    * own `refresh-faces` job on each one, in batches — Immich's own
    * machine-learning pipeline does the actual detection asynchronously from
    * there, so "done" here means "requested", not "every face is now
@@ -1158,16 +1176,7 @@ export class ImmichService {
    */
   async rescanAllFaces(userId: string): Promise<void> {
     const BATCH_SIZE = 500;
-    const assetIds: string[] = [];
-    let cursor: string | undefined;
-    do {
-      const body: Record<string, unknown> = cursor ? { cursor } : {};
-      // Each page's cursor comes from the previous page's response — sequential by design.
-      // eslint-disable-next-line no-await-in-loop
-      const page = await this.searchMetadata(body);
-      assetIds.push(...page.items.map((item) => item.id));
-      cursor = page.nextCursor ?? undefined;
-    } while (cursor);
+    const assetIds = (await this.searchAllAssets({})).map((asset) => asset.id);
 
     const batches: string[][] = [];
     for (let i = 0; i < assetIds.length; i += BATCH_SIZE) {

@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 /**
  * The fixed set of Handlebars templates `MailProcessor` knows how to render
  * (`apps/backend/src/mail/templates/*.hbs`) — never an arbitrary
@@ -9,14 +7,12 @@ import { z } from "zod";
  * new .hbs file plus the context shape it expects), not something an admin
  * should be able to add at runtime.
  */
-export const mailTemplateSchema = z.enum(["notification", "invitation", "two-factor-code"]);
-export type MailTemplate = z.infer<typeof mailTemplateSchema>;
+export type MailTemplate = "notification" | "invitation" | "two-factor-code";
 
-export const sendMailSchema = z.object({
-  to: z.email(),
-  subject: z.string().trim().min(1),
-  template: mailTemplateSchema,
+export interface SendMail {
+  to: string;
+  subject: string;
+  template: MailTemplate;
   /** Handed to the template verbatim as its render context. */
-  context: z.record(z.string(), z.unknown()).default({}),
-});
-export type SendMail = z.infer<typeof sendMailSchema>;
+  context: Record<string, unknown>;
+}

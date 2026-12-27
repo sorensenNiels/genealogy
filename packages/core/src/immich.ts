@@ -4,15 +4,14 @@ import { albumCategoryIdSchema } from "./album-category.js";
 import { historicalDateSchema } from "./person.js";
 
 /**
- * Immich's own ids, kept as opaque strings rather than `z.uuid()` — this
- * app never generates them and only ever passes them straight through to
- * Immich's API, the same treatment `ImmichService`'s existing methods
- * already give `immichPersonId`/`albumId`.
+ * Immich's own ids. This app never generates them, but they must be real
+ * UUIDs: `ImmichService` puts them in URL paths it calls with the server's API
+ * key, so an id like `../users` would reach a different Immich endpoint.
  */
-export const immichAssetIdSchema = z.string().min(1);
-export const immichAlbumIdSchema = z.string().min(1);
-export const immichFaceIdSchema = z.string().min(1);
-export const immichPersonIdSchema = z.string().min(1);
+export const immichAssetIdSchema = z.uuid();
+export const immichAlbumIdSchema = z.uuid();
+export const immichFaceIdSchema = z.uuid();
+export const immichPersonIdSchema = z.uuid();
 
 export const createAlbumInputSchema = z.object({
   albumName: z.string().trim().min(1).max(200),

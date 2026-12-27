@@ -44,9 +44,6 @@ export class PersonPhotoController {
     if (!file) {
       throw new BadRequestException("No file uploaded");
     }
-    if (!file.mimetype.startsWith("image/")) {
-      throw new BadRequestException("Only image files are accepted");
-    }
     return this.persons.setPhoto(id, file);
   }
 

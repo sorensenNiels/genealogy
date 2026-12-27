@@ -46,17 +46,10 @@ const listInput = z.object({
   withFamily: z.boolean().default(false),
 });
 
-const pedigreeInput = z.object({
-  id: personIdSchema,
-  // Capped in the data layer too; a cyclic tree would otherwise never return.
-  generations: z.number().int().min(1).max(25).default(6),
-});
-
 const treeInput = z.object({
   id: personIdSchema,
-  // Smaller default than pedigreeInput's — the tree view renders every node
-  // and edge at once (not just a count per generation), so it needs to stay
-  // readable rather than maxing out what the graph can technically walk.
+  // The tree view renders every node and edge at once, so the default stays
+  // readable rather than maxing out what the graph can walk.
   ancestorGenerations: z.number().int().min(0).max(15).default(4),
   descendantGenerations: z.number().int().min(0).max(15).default(4),
 });
@@ -273,14 +266,6 @@ export class PersonRouter {
           await this.persons.unlinkSpouse(input.aId, input.bId);
           return { ok: true } as const;
         }),
-
-      ancestors: protectedProcedure
-        .input(pedigreeInput)
-        .query(({ input }) => this.persons.ancestors(input.id, input.generations)),
-
-      descendants: protectedProcedure
-        .input(pedigreeInput)
-        .query(({ input }) => this.persons.descendants(input.id, input.generations)),
 
       tree: protectedProcedure.input(treeInput).query(async ({ input, ctx }) => {
         const tree = await this.persons.tree(

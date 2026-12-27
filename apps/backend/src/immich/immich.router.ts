@@ -7,6 +7,7 @@ import {
   eligibleVirtualAssetsInputSchema,
   immichAlbumIdSchema,
   immichAssetIdSchema,
+  immichPersonIdSchema,
   listAlbumsInputSchema,
   personIdSchema,
   reorderAlbumAssetsInputSchema,
@@ -69,7 +70,7 @@ export class ImmichRouter {
         ),
 
       link: editorProcedure
-        .input(z.object({ personId: personIdSchema, immichPersonId: z.string().min(1) }))
+        .input(z.object({ personId: personIdSchema, immichPersonId: immichPersonIdSchema }))
         .mutation(({ input }) => this.immich.link(input.personId, input.immichPersonId)),
 
       unlink: editorProcedure.input(z.object({ linkId: z.uuid() })).mutation(async ({ input }) => {

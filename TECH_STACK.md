@@ -220,11 +220,19 @@ does, by hand, since it sits outside tRPC's context.
 `multer` passed the library check: actively released, and it's what
 `@nestjs/platform-express` itself documents and bundles for file uploads.
 
+apps/frontend passes uploads and downloads on through one helper,
+`server/proxy-to-backend.ts`, which streams the body: with the backend stalled,
+it took in 5 MB of a 1 GB upload and then waited.
+
 Uploaded files are written to `UPLOADS_DIR` (default `./data/uploads`, a plain
 filesystem path, not object storage) and served back at `/uploads/<filename>`
 via `app.useStaticAssets`. This fits the self-hosted single-server deployment
 model, at the cost of needing `UPLOADS_DIR` on a persistent volume once
 deployment packaging exists (🚧, see [ROADMAP.md](docs/ROADMAP.md)).
+
+The file extension comes from the accepted image type (JPEG, PNG, WebP, GIF),
+never from the uploaded filename: `/uploads` is public and picks the content
+type from the extension, so an `.html` or `.svg` there could run scripts.
 
 The `persons.photo_path` column stores just the filename, never a URL — the
 frontend joins it with the backend's own origin (`publicBackendUrl` from
@@ -499,6 +507,14 @@ Two sharp edges specific to `Select`/`Combobox`:
 `combobox.tsx` sets `menuTrigger="focus"`: it has no separate trigger button,
 and React Aria's default `"input"` only opens on an actual edit, so clicking
 into the field would show nothing until you typed.
+
+**Some backend tests run against real Postgres.** Redaction, merging, records
+and backup/restore are mostly SQL and graph queries, so stubs would prove
+little. `createTestDatabase` (`@genealogy/db/test-database`) makes a new
+database with every migration on the server `DATABASE_URL` points at, and drops
+it afterwards; it never touches the database `DATABASE_URL` names. So
+`pnpm test` needs the `db` container running (`make db-up`), and fails rather
+than skips without it.
 
 **A green `pnpm test` can't vouch for anything layout- or animation-shaped.**
 jsdom has no real layout/paint engine, so the stuck-opacity bug above passes
@@ -906,12 +922,15 @@ matched by id, a row that stays linked keeps what it created (event,
 association) and updates it, an unlinked or removed row deletes it, a new
 link creates it. A marriage reuses an open union between the couple
 (`created_union` records whether the record made it, so deleting the record
-removes only a union it created — otherwise just its citation). Each
+removes only a union it created, along with the couple's `SPOUSE_OF` link if
+no other union backs it — otherwise just its citation). Each
 event/union cites the record's source with page and entry number, at the
 confidence chosen in Settings; only a citation from the record's (previous)
 source is replaced, so hand-added citations stay. Deleting a record deletes
 what it created; the people stay. Merging two people moves record rows and
-"not found" searches with them. Exercised end to end against a copy of the
+"not found" searches with them, and points a record at the kept copy when the
+two had the same event or union, so the next save doesn't make it again. Exercised end to
+end against a copy of the
 dev database for every type, including relinking, reuse and deletion.
 
 **Family links.** `relationshipCandidates` derives the links a record
@@ -919,6 +938,11 @@ implies (a baptism's parents, a marriage's parents of the bride and groom,
 a census head with spouse and children); the backend drops those the graph
 already has. By default they're suggestions on the record, one click each;
 the "automatic" setting makes them on save. Never replaces an existing link.
+
+**No loops.** A parent link that would make someone their own ancestor is
+refused (`createsParentLoop`), both by hand and from a record, and a record
+doesn't suggest one. Step- and foster links are exempt, because such loops
+really happen: a man's stepdaughter can marry his father.
 
 **Privacy.** Records are read with `protectedProcedure`; for a Viewer, a
 row linked to a living person keeps only name and role, suggestions are
@@ -937,11 +961,11 @@ The landing page opens with two cards about the signed-in member
 (`apps/backend/src/overview/`, `overview.myLine`/`lastTree`/`recentPeople`):
 
 - **Your place in the tree** counts the member's ancestors per generation
-  with `ancestorsByGeneration` (`packages/db/src/graph.ts`), which walks up
-  one generation per query with a seen-set — not `ancestorsOf`'s
-  variable-length `[:PARENT_OF*1..N]`, which enumerates every _path_, and
-  paths multiply with pedigree collapse (cousin marriages) the further back
-  it goes. Known is capped at the 2^n places a generation has. It needs the
+  with `ancestorsByGeneration` (`packages/db/src/graph.ts`), the same function
+  the "My ancestors" filter and the ancestor badge use. It leaves out step- and
+  foster-parents (family, but not a line of descent) and visits each person
+  once, so cousin marriages and bad data can't make it blow up. Known is
+  capped at the 2^n places a generation has. It needs the
   member's "This is you" link (`user_profiles.person_id`); without it the
   card asks for one.
 - **Continue where you left off** reuses the tree's saved last view and a
@@ -1450,17 +1474,14 @@ margin — never a photo or the text — rather than widening every gap in the
 chart. The static site doesn't pass either yet; both are optional in
 `TreeChartData`/`treeCard`.
 
-On the data side, `treeAround` (`packages/db/src/graph.ts`) walks one
-generation at a time via `parentsOf`/`childrenOf`, rather than a single
-`MATCH ...-[:PARENT_OF*1..N]->...` returning `nodes(path)`/`relationships(path)`.
-`parseAgtype` only strips the `::vertex`/`::edge`/`::path` annotation AGE
-appends to a _single_ value per column — a list of vertices/edges each carrying
-its own inline annotation isn't valid JSON once spliced together. A query per
-generation is fine at the depths (4 up, 4 down by default) a tree view renders. The walk only follows edges from the people it queries, so after it (and
-the spouse lookup) `parentEdgesAmong` adds every `PARENT_OF` link between
-people already collected — otherwise a spouse picked up beside the root has
-no links to the couple's children, and the panel shows them childless. "Load
-more" does the same for the people it adds, from their relatives' parents.
+On the data side, `treeAround` (`packages/db/src/graph.ts`) reads every
+`PARENT_OF` and `SPOUSE_OF` link in two queries and walks them in memory. AGE
+has no index on a person's id, so asking person by person scans the graph each
+time: measured on 5,000 people, a 2,000-person tree took 2.5 s that way, while
+reading all the links takes about 15 ms. After the walk it adds every parent
+link between people already collected — otherwise a spouse picked up beside the
+root has no links to the couple's children, and the panel shows them childless.
+"Load more" does the same for the people it adds, from their relatives' parents.
 
 **Provenance, not just presence, decides "+ Add relative" vs. "Load more".**
 Absence in the fetched tree isn't absence in the graph: `treeAround`'s walk
@@ -1526,13 +1547,16 @@ host like `db`. `REDIS_URL` is accordingly a required env var
 (`config/env.ts`), unlike `IMMICH_URL`/`IMMICH_API_KEY`.
 
 **Mail** (`apps/backend/src/mail/`): `MailService` owns the SMTP transport and
-Handlebars rendering and can be unit-tested without a queue; `MailRouter`
-(`mail.send`) enqueues; `MailProcessor` sends. The template is a fixed enum
-(`mailTemplateSchema` in `packages/core`), not a caller-supplied filename, to
-rule out path traversal. `SMTP_HOST` is optional: unset, `MailService` falls
+Handlebars rendering, and other services call its `enqueueMail`;
+`MailProcessor` sends. There is no tRPC procedure for mail, so nobody can make
+the app send one to an address of their choosing. The template is a fixed set
+(`MailTemplate` in `packages/core`), not a filename from a caller. `SMTP_HOST` is optional: unset, `MailService` falls
 back to nodemailer's `jsonTransport`, which logs the rendered message instead of
 opening a connection — so the queue is exercisable in dev without a mail
-provider, and jobs succeed instead of piling up retries.
+provider, and jobs succeed instead of piling up retries. A failed send is tried
+five times over about 75 seconds. The job is then dropped from Redis, sent or
+not, since mails carry sign-in codes and invitation links. Mail is the only
+queue that retries.
 
 ### Photos & albums: Immich, self-hosted, proxied like everything else
 
@@ -2216,7 +2240,8 @@ everyone as new people — and duplicate detection (below) points here.
   matched importing it once — except that the two imports' _sources_ stay
   two records, since sources are shared and not part of a person.
 - **Refused up front** (`blockers`, shown in the preview): the same person;
-  two people recorded as each other's parent, child or spouse; one being
+  two people recorded as each other's parent, child or spouse, or sharing a
+  union (which would become a union with themselves); one being
   the other's (depth-capped) ancestor — merging would make someone their
   own ancestor; and both being linked to user accounts, since
   `user_profiles.person_id` is unique.
@@ -2379,9 +2404,11 @@ reaches the graph's own tables, partway through a restore.
 - So `BackupService.dumpTo` (a `backup` BullMQ job, delivered by
   notification) runs **two** `pg_dump` invocations,
   concatenated into one gzip stream (`{ end: false }` on the first's
-  stdout pipe keeps the gzip stream open for the second) — `--schema=public
-  --clean --if-exists` for ordinary relational tables (safe to drop and
-  recreate), and `--schema=family_tree --data-only` for the graph's own
+  stdout pipe keeps the gzip stream open for the second) — `--clean
+  --if-exists` for the ordinary relational tables in `public` (safe to drop
+  and recreate; selected with `--exclude-schema`/`--exclude-extension`, since
+  `--schema=public` also dumps a `DROP SCHEMA public`, which fails because
+  PostGIS lives there), and `--schema=family_tree --data-only` for the graph's own
   tables (data only, **no DDL at all**, since none is replayable).
   `ag_catalog` (AGE's own extension schema — which graphs/labels exist,
   not data this app owns) and `drizzle` (migration-tracking, meaningful
@@ -2397,6 +2424,14 @@ reaches the graph's own tables, partway through a restore.
   repopulate them. Verified round-trip against the sandbox: insert a
   person + graph node, back up, delete both, restore, confirm both come
   back — including the graph node's own internal AGE id, unchanged.
+- The whole restore is one transaction in one `psql` run: `BEGIN`, the
+  `TRUNCATE`, the dump, then `COMMIT`, which is only sent once the file has
+  been read to the end. A damaged file, a failing statement or a crash of the
+  backend rolls back to the old data. `psql --single-transaction` isn't
+  used, because it commits when its input ends early. A file that doesn't
+  start with `pg_dump`'s own header is refused, since an unrelated gzip would
+  otherwise commit just the `TRUNCATE`. The cost: the app's requests wait on
+  the tables' locks until the restore finishes.
 - `DbOperationLockService`: a small dedicated Redis mutex (`SET ... NX
   PX`, not reusing BullMQ's own connection) so a backup and a restore (or
   two of either) can't run at once against the same live database —

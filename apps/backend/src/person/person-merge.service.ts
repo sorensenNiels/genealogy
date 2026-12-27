@@ -5,14 +5,13 @@ import { formatLifespan, formatPersonName } from "@genealogy/core";
 import {
   addParentOf,
   addSpouseOf,
-  ancestorsOf,
+  allParentOfEdges,
   associations,
   childrenOf,
   citations,
   configurableOptions,
   createDatabase,
   deletePersonNode,
-  descendantsOf,
   inGraphTransaction,
   parentsOf,
   personEvents,
@@ -21,10 +20,13 @@ import {
   personNames,
   persons,
   personsWithVitals,
+  recordPeople,
+  records,
   researchNotes,
   spousesOf,
   unions,
   userProfiles,
+  walkLineage,
   type Database,
 } from "@genealogy/db";
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
@@ -88,7 +90,7 @@ export class PersonMergeService {
     @Inject(DRIZZLE) private readonly db: Database,
     @Inject(PG_POOL) private readonly pool: Pool,
     private readonly config: ConfigService,
-    private readonly records: RecordService,
+    private readonly recordService: RecordService,
   ) {}
 
   async preview(keepId: string, removeId: string): Promise<MergePreview> {
@@ -274,7 +276,7 @@ export class PersonMergeService {
         .update(researchNotes)
         .set({ personId: keepId })
         .where(eq(researchNotes.personId, removeId));
-      await this.records.repointPerson(tx, removeId, keepId);
+      await this.recordService.repointPerson(tx, removeId, keepId);
       await tx
         .update(personImmichLinks)
         .set({ personId: keepId })
@@ -430,7 +432,7 @@ export class PersonMergeService {
     };
   }
 
-  /** Drops the duplicate's identical rows, first pointing their citations and roles at the kept twin. */
+  /** Drops the duplicate's identical rows, first pointing their citations, roles and records at the kept twin. */
   private async dropIdenticalRows(tx: Database, keepId: string, removeId: string): Promise<void> {
     const identical = await this.identicalRows(tx, keepId, removeId);
     const repoint = async (factType: "name" | "event" | "union", pairs: Map<string, string>) => {
@@ -449,12 +451,22 @@ export class PersonMergeService {
         .update(associations)
         .set({ eventId: keptId })
         .where(eq(associations.eventId, duplicateId));
+      // Otherwise the record loses track of its event and makes it again on its next save.
+      await tx
+        .update(recordPeople)
+        .set({ eventId: keptId })
+        .where(eq(recordPeople.eventId, duplicateId));
     }
     for (const [duplicateId, keptId] of identical.unions) {
       await tx
         .update(associations)
         .set({ unionId: keptId })
         .where(eq(associations.unionId, duplicateId));
+      // Now a union the record reuses, so deleting the record must not delete it.
+      await tx
+        .update(records)
+        .set({ unionId: keptId, createdUnion: false })
+        .where(eq(records.unionId, duplicateId));
     }
     const drop = async (
       table: typeof personNames | typeof personEvents | typeof researchNotes | typeof unions,
@@ -531,6 +543,10 @@ export class PersonMergeService {
         .update(citations)
         .set({ factId: keptId })
         .where(and(eq(citations.factType, "association"), eq(citations.factId, row.id)));
+      await tx
+        .update(recordPeople)
+        .set({ associationId: keptId })
+        .where(eq(recordPeople.associationId, row.id));
       await tx.delete(associations).where(eq(associations.id, row.id));
     }
 
@@ -563,26 +579,38 @@ export class PersonMergeService {
   private async blockers(keepId: string, removeId: string): Promise<MergeBlocker[]> {
     if (keepId === removeId) return ["samePerson"];
     const blockers: MergeBlocker[] = [];
-    const [keepGraph, ancestors, descendants, accountLinks] = await Promise.all([
+    const [keepGraph, parentLinks, accountLinks, sharedUnions] = await Promise.all([
       this.graphOf(keepId),
-      ancestorsOf(this.pool, keepId),
-      descendantsOf(this.pool, keepId),
+      allParentOfEdges(this.pool),
       this.db
         .select({ personId: userProfiles.personId })
         .from(userProfiles)
         .where(inArray(userProfiles.personId, [keepId, removeId])),
+      // Not every union has a `SPOUSE_OF` edge, and re-pointing one between
+      // these two would leave the kept person in a union with themselves.
+      this.db
+        .select({ id: unions.id })
+        .from(unions)
+        .where(
+          and(
+            inArray(unions.personAId, [keepId, removeId]),
+            inArray(unions.personBId, [keepId, removeId]),
+          ),
+        ),
     ]);
     if (
       keepGraph.parents.some((edge) => edge.personId === removeId) ||
       keepGraph.children.some((edge) => edge.personId === removeId) ||
-      keepGraph.spouses.includes(removeId)
+      keepGraph.spouses.includes(removeId) ||
+      sharedUnions.length > 0
     ) {
       blockers.push("directlyRelated");
     } else if (
-      // Merging someone into their own (depth-capped) ancestor or descendant
-      // would make them their own ancestor.
-      ancestors.some((node) => node.personId === removeId) ||
-      descendants.some((node) => node.personId === removeId)
+      // Merging someone into their own ancestor or descendant would make them
+      // their own ancestor. Step- and foster links count here too.
+      [...walkLineage(parentLinks, keepId, "up"), ...walkLineage(parentLinks, keepId, "down")].some(
+        (node) => node.personId === removeId,
+      )
     ) {
       blockers.push("sameLineage");
     }

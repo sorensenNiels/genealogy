@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { pageNumberOf, paginate } from "./immich.js";
+import { immichAssetIdSchema, pageNumberOf, paginate } from "./immich.js";
+
+describe("immichAssetIdSchema", () => {
+  it("accepts a UUID and refuses anything that could change the URL path", () => {
+    expect(immichAssetIdSchema.safeParse("3fa85f64-5717-4562-b3fc-2c963f66afa6").success).toBe(
+      true,
+    );
+    expect(immichAssetIdSchema.safeParse("../users").success).toBe(false);
+  });
+});
 
 describe("paginate", () => {
   it("splits into fixed-size chunks", () => {

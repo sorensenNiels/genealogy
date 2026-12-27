@@ -8,13 +8,7 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from "@nes
 import { eq, sql } from "drizzle-orm";
 
 import { DRIZZLE } from "../database/database.module.js";
-
-/** Same SQLSTATE 23505 check as `profile.service.ts` — see the comment there for why `.cause` is checked too. */
-function isUniqueViolation(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  const { code, cause } = error as { code?: unknown; cause?: { code?: unknown } };
-  return code === "23505" || cause?.code === "23505";
-}
+import { isUniqueViolation } from "../database/unique-violation.js";
 
 const DUPLICATE_NAME = "An album category with that name already exists";
 

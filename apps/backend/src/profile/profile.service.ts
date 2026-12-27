@@ -24,20 +24,8 @@ import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import { and, eq, isNotNull } from "drizzle-orm";
 
 import { DRIZZLE } from "../database/database.module.js";
+import { isUniqueViolation } from "../database/unique-violation.js";
 import { MAX_RECENT } from "../overview/overview.service.js";
-
-/**
- * Postgres SQLSTATE 23505 — a `UNIQUE`/primary-key constraint was violated.
- * Drizzle wraps the raw `pg` error in a `DrizzleQueryError`, which puts the
- * original error (the one that actually carries `.code`) on `.cause` rather
- * than spreading it onto itself — checking `error.code` alone here would
- * silently never match.
- */
-function isUniqueViolation(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  const { code, cause } = error as { code?: unknown; cause?: { code?: unknown } };
-  return code === "23505" || cause?.code === "23505";
-}
 
 @Injectable()
 export class ProfileService {

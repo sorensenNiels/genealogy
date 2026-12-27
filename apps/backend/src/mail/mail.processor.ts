@@ -10,7 +10,7 @@ import { MAIL_QUEUE, MailService } from "./mail.service.js";
  * the job, in this same Nest process (there's no separate worker
  * deployment here, matching this app's existing single-process shape).
  * BullMQ retries a thrown error on its own (see the queue's default job
- * options), so this deliberately doesn't catch anything itself.
+ * options in `MailModule`), so this deliberately doesn't catch anything itself.
  */
 @Processor(MAIL_QUEUE)
 export class MailProcessor extends WorkerHost {
@@ -25,8 +25,8 @@ export class MailProcessor extends WorkerHost {
     await this.mail.sendNow(job.data);
   }
 
-  // A job that exhausts its retries otherwise fails silently — BullMQ's own
-  // Worker swallows the error, so without this nothing would ever print it.
+  // Runs after every failed attempt. Without it nothing would print the
+  // error: BullMQ's own Worker swallows it.
   @OnWorkerEvent("failed")
   onFailed(job: Job<SendMail> | undefined, error: Error): void {
     this.logger.error(

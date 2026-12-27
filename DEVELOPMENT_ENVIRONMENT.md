@@ -110,7 +110,7 @@ them the app runs normally and the Photos pages show a setup message.
 | `pnpm dev`         | Backend, frontend app and package watchers together       |
 | `pnpm build`       | Build everything in dependency order                      |
 | `pnpm check`       | Format check, lint and typecheck — the gate CI should run |
-| `pnpm test`        | Vitest across the workspace                               |
+| `pnpm test`        | Vitest across the workspace (needs the `db` container)    |
 | `pnpm format`      | Rewrite files with oxfmt                                  |
 | `pnpm lint:fix`    | Apply oxlint's automatic fixes                            |
 | `pnpm db:generate` | Generate a migration from the Drizzle schema              |

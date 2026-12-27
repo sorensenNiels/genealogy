@@ -11,6 +11,7 @@ import { ConfigService } from "@nestjs/config";
 import type { Queue } from "bullmq";
 
 import { NotificationService } from "../notification/notification.service.js";
+import { DbOperationLockService } from "./db-operation-lock.service.js";
 
 export const BACKUP_QUEUE = "backup";
 export const CREATE_BACKUP_JOB = "create";
@@ -41,13 +42,14 @@ export class BackupService {
     @InjectQueue(BACKUP_QUEUE) private readonly queue: Queue<CreateBackupJob>,
     private readonly config: ConfigService,
     private readonly notifications: NotificationService,
+    private readonly lock: DbOperationLockService,
   ) {}
 
   async enqueueBackup(userId: string): Promise<void> {
     await this.queue.add(CREATE_BACKUP_JOB, { userId });
   }
 
-  /** Called only by `BackupProcessor`. Throws on failure — left to BullMQ's own retry, same as `MailProcessor`. */
+  /** Called only by `BackupProcessor`. Throws on failure, which fails the job; it isn't retried. */
   async createDump(userId: string): Promise<void> {
     const dir = this.config.getOrThrow<string>("BACKUPS_DIR");
     await mkdir(dir, { recursive: true });
@@ -55,6 +57,7 @@ export class BackupService {
     const path = join(dir, `${id}.sql.gz`);
     this.logger.log(`Generating backup ${id} for user ${userId}`);
 
+    await this.lock.acquire();
     try {
       await this.dumpTo(path);
     } catch (error) {
@@ -64,6 +67,8 @@ export class BackupService {
       // pointed at, and no notification gets created below).
       await rm(path, { force: true });
       throw error;
+    } finally {
+      await this.lock.release();
     }
 
     await this.notifications.create({
@@ -87,11 +92,14 @@ export class BackupService {
    * the real environment) that a single dump doesn't work for this app's
    * two-store setup:
    *
-   * - `--schema=public --clean --if-exists`: ordinary relational tables
+   * - The `public` schema, `--clean --if-exists`: ordinary relational tables
    *   (people, sources, citations, better-auth's own tables, ...). `--clean
    *   --if-exists` makes this half self-contained — a `DROP TABLE IF EXISTS
    *   ... CASCADE` before each `CREATE`, so restoring into a database that
    *   already has these tables doesn't collide on every `CREATE TABLE`.
+   *   Selected by excluding everything else, not with `--schema=public`:
+   *   naming the schema adds a `DROP SCHEMA public`, which Postgres refuses
+   *   because the PostGIS extension lives there.
    * - `--schema=family_tree --data-only`: the Apache AGE graph's own
    *   internal vertex/edge tables, **data only, no DDL at all**. Apache AGE
    *   installs an event trigger that refuses plain DDL (`DROP TABLE`,
@@ -157,7 +165,10 @@ export class BackupService {
             "--no-owner",
             "--clean",
             "--if-exists",
-            "--schema=public",
+            "--exclude-schema=family_tree",
+            "--exclude-schema=ag_catalog",
+            "--exclude-schema=drizzle",
+            "--exclude-extension=*",
           ]);
           await runDump(["--format=plain", "--no-owner", "--data-only", "--schema=family_tree"]);
           gzip.end();

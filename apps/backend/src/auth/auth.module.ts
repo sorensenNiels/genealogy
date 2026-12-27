@@ -59,15 +59,12 @@ async function sendTwoFactorCode(
     .where(eq(userProfiles.userId, recipient.id))
     .limit(1);
   const danish = profile?.language === "da";
-  await mail.enqueueMail(
-    {
-      to: recipient.email,
-      subject: danish ? `Din bekræftelseskode: ${code}` : `Your verification code: ${code}`,
-      template: "two-factor-code",
-      context: { danish, code, minutes: EMAIL_CODE_MINUTES },
-    },
-    { secret: true },
-  );
+  await mail.enqueueMail({
+    to: recipient.email,
+    subject: danish ? `Din bekræftelseskode: ${code}` : `Your verification code: ${code}`,
+    template: "two-factor-code",
+    context: { danish, code, minutes: EMAIL_CODE_MINUTES },
+  });
 }
 
 /**

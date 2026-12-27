@@ -48,7 +48,7 @@ packages/ui       shadcn/ui components and the shared Tailwind theme
 pnpm dev          # backend, frontend and package watchers
 pnpm build        # build everything in dependency order
 pnpm check        # format check, lint, typecheck
-pnpm test         # Vitest across the workspace
+pnpm test         # Vitest across the workspace (needs the db container)
 pnpm db:migrate   # apply pending migrations
 ```
 

@@ -3,6 +3,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { immichAlbumIdSchema } from "@genealogy/core";
 import {
   BadRequestException,
   Body,
@@ -12,6 +13,7 @@ import {
   Logger,
   NotFoundException,
   Param,
+  ParseUUIDPipe,
   Post,
   Req,
   Res,
@@ -52,7 +54,7 @@ export class ImmichAssetController {
 
   @Get("people/:id/thumbnail")
   async personThumbnail(
-    @Param("id") id: string,
+    @Param("id", ParseUUIDPipe) id: string,
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
@@ -65,7 +67,7 @@ export class ImmichAssetController {
 
   @Get("assets/:id/thumbnail")
   async assetThumbnail(
-    @Param("id") id: string,
+    @Param("id", ParseUUIDPipe) id: string,
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
@@ -78,7 +80,7 @@ export class ImmichAssetController {
 
   @Get("assets/:id/preview")
   async assetPreview(
-    @Param("id") id: string,
+    @Param("id", ParseUUIDPipe) id: string,
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
@@ -91,7 +93,7 @@ export class ImmichAssetController {
 
   @Get("assets/:id/original")
   async assetOriginal(
-    @Param("id") id: string,
+    @Param("id", ParseUUIDPipe) id: string,
     @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
@@ -184,6 +186,10 @@ export class ImmichAssetController {
     if (!file.mimetype.startsWith("image/") && !file.mimetype.startsWith("video/")) {
       await rm(file.path, { force: true });
       throw new BadRequestException("Only image or video files are accepted");
+    }
+    if (albumId && !immichAlbumIdSchema.safeParse(albumId).success) {
+      await rm(file.path, { force: true });
+      throw new BadRequestException("Invalid album id");
     }
     const maxBytes = this.config.getOrThrow<number>("IMMICH_MAX_UPLOAD_BYTES");
     if (file.size > maxBytes) {

@@ -82,7 +82,7 @@ export class StaticSiteService {
     await this.queue.add(GENERATE_STATIC_SITE_JOB, { userId, options });
   }
 
-  /** Called only by `StaticSiteProcessor`. Throws on failure — left to BullMQ's own retry, same as `BackupService.createDump`. */
+  /** Called only by `StaticSiteProcessor`. Throws on failure, which fails the job; it isn't retried. */
   async generate(userId: string, options: CreateStaticSite): Promise<void> {
     const [rows, ownPersonId, treeSettings, theme] = await Promise.all([
       this.gather(options.language),

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import { extname, join } from "node:path";
+import { join } from "node:path";
 
 import {
   FRIEND_ROLE,
@@ -20,7 +20,6 @@ import type {
   PeopleListGrouping,
   HistoricalDate,
   Parentage,
-  PedigreeNode,
   PersonListSort,
   RelationshipToRoot,
   ResearchCheckKey,
@@ -35,7 +34,7 @@ import {
   addSpouseOf,
   allParentOfEdges,
   familyOf,
-  ancestorsOf,
+  ancestorsByGeneration,
   associations,
   birthEvents,
   childrenOf,
@@ -44,7 +43,8 @@ import {
   createDatabase,
   deathEvents,
   deletePersonNode,
-  descendantsOf,
+  createsParentLoop,
+  descendantsByGeneration,
   inGraphTransaction,
   parentsOf,
   personEvents,
@@ -87,6 +87,7 @@ import {
 import type { Pool } from "pg";
 
 import { DRIZZLE, PG_POOL } from "../database/database.module.js";
+import { isUniqueViolation } from "../database/unique-violation.js";
 import { generatePublicId } from "./public-id.js";
 
 const MIME_EXTENSIONS: Record<string, string> = {
@@ -110,19 +111,6 @@ const MIME_EXTENSIONS: Record<string, string> = {
 function resolveDate(date: HistoricalDate | null | undefined): HistoricalDate | null | undefined {
   if (!date) return date;
   return { ...date, ...parseHistoricalDate(date.original) };
-}
-
-/**
- * Postgres SQLSTATE 23505 — a `UNIQUE`/primary-key constraint was violated.
- * Drizzle wraps the raw `pg` error in a `DrizzleQueryError`, which puts the
- * original error (the one that actually carries `.code`) on `.cause` rather
- * than spreading it onto itself — checking `error.code` alone here would
- * silently never match.
- */
-function isUniqueViolation(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  const { code, cause } = error as { code?: unknown; cause?: { code?: unknown } };
-  return code === "23505" || cause?.code === "23505";
 }
 
 export interface UploadedPhoto {
@@ -666,7 +654,7 @@ export class PersonService {
   private async ancestorIdsFor(viewerUserId: string): Promise<Set<string>> {
     const rootId = await this.ownPersonId(viewerUserId);
     if (!rootId) return new Set();
-    const ancestors = await ancestorsOf(this.pool, rootId);
+    const ancestors = await ancestorsByGeneration(this.pool, rootId);
     return new Set(ancestors.map((node) => node.personId));
   }
 
@@ -948,8 +936,8 @@ export class PersonService {
     if (rootId === id) return "root";
 
     const [ancestors, descendants] = await Promise.all([
-      ancestorsOf(this.pool, rootId),
-      descendantsOf(this.pool, rootId),
+      ancestorsByGeneration(this.pool, rootId),
+      descendantsByGeneration(this.pool, rootId),
     ]);
     if (ancestors.some((node) => node.personId === id)) return "ancestor";
     if (descendants.some((node) => node.personId === id)) return "descendant";
@@ -1196,36 +1184,41 @@ export class PersonService {
    * all-tRPC API — multipart file upload doesn't fit tRPC's JSON contract.
    */
   async setPhoto(id: string, file: UploadedPhoto): Promise<PersonWithVitals> {
+    // Never the extension from the uploaded filename: `/uploads` is served
+    // publicly, so an ".html" or ".svg" there could run scripts.
+    const ext = MIME_EXTENSIONS[file.mimetype];
+    if (!ext) {
+      throw new BadRequestException("Only JPEG, PNG, WebP or GIF images are accepted");
+    }
+
     const person = await this.getOneWithVitals(this.db, id);
     const uploadsDir = this.config.getOrThrow<string>("UPLOADS_DIR");
     await mkdir(uploadsDir, { recursive: true });
 
-    const ext = extname(file.originalname) || MIME_EXTENSIONS[file.mimetype] || "";
     const filename = `${id}-${randomUUID()}${ext}`;
     await writeFile(join(uploadsDir, filename), file.buffer);
-
-    if (person.photoPath) {
-      await rm(join(uploadsDir, person.photoPath), { force: true });
-    }
 
     await this.db
       .update(persons)
       .set({ photoPath: filename, updatedAt: new Date() })
       .where(eq(persons.id, id));
+    // Only once nothing points at it any more: a failed update keeps the old photo.
+    if (person.photoPath) {
+      await rm(join(uploadsDir, person.photoPath), { force: true });
+    }
     return this.getOneWithVitals(this.db, id);
   }
 
   async removePhoto(id: string): Promise<PersonWithVitals> {
     const person = await this.getOneWithVitals(this.db, id);
-    if (person.photoPath) {
-      const uploadsDir = this.config.getOrThrow<string>("UPLOADS_DIR");
-      await rm(join(uploadsDir, person.photoPath), { force: true });
-    }
-
     await this.db
       .update(persons)
       .set({ photoPath: null, updatedAt: new Date() })
       .where(eq(persons.id, id));
+    if (person.photoPath) {
+      const uploadsDir = this.config.getOrThrow<string>("UPLOADS_DIR");
+      await rm(join(uploadsDir, person.photoPath), { force: true });
+    }
     return this.getOneWithVitals(this.db, id);
   }
 
@@ -1464,6 +1457,10 @@ export class PersonService {
       throw new Error("A person cannot be their own parent");
     }
     await inGraphTransaction(this.pool, async (client) => {
+      const links = await allParentOfEdges(this.pool, { client });
+      if (createsParentLoop(links, { parentId, childId, parentage })) {
+        throw new BadRequestException("This would make someone their own ancestor");
+      }
       await addParentOf(this.pool, parentId, childId, parentage, { client });
     });
   }
@@ -1491,19 +1488,10 @@ export class PersonService {
     });
   }
 
-  async ancestors(id: string, generations: number): Promise<PedigreeNode[]> {
-    return ancestorsOf(this.pool, id, generations);
-  }
-
-  async descendants(id: string, generations: number): Promise<PedigreeNode[]> {
-    return descendantsOf(this.pool, id, generations);
-  }
-
   /**
    * Everyone and every edge the tree view needs to draw a graph centered on
    * `id`: their ancestors, descendants, and everyone's spouses, resolved to
-   * full rows for display (see `treeAround` for why this is several
-   * generation-at-a-time queries rather than one).
+   * full rows for display.
    */
   async tree(id: string, ancestorGenerations: number, descendantGenerations: number) {
     await this.getOneWithVitals(this.db, id);

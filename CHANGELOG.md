@@ -28,6 +28,41 @@ ships, add it under today's date and update docs/FEATURES.md in the same change.
 
 ### Fixed
 
+- Restoring a backup works again: it had failed every time since map places
+  were added. Backup files made before this fix can't be restored, so make a
+  new one.
+- Restoring a backup is all or nothing: a damaged file, a file that isn't a
+  backup, or an error halfway leaves the database as it was. Before, it could
+  lose every relationship in the tree or stop the server.
+- A backup and a restore can no longer run at the same time, and an admin
+  whose restore was refused for that reason gets a notification.
+- Albums and people with more than 250 photos show all of them, and album
+  downloads include all of them.
+- A photo download that breaks off halfway no longer stops the server.
+- Profile photos must be JPEG, PNG, WebP or GIF. Other files, such as SVG or
+  HTML renamed to look like an image, are refused or saved as a plain image.
+- Photo and album ids are checked before they're sent on to Immich, so a
+  crafted link can't reach other parts of its API.
+- Two people with a marriage or other union between them can't be merged,
+  even if the tree itself doesn't link them as spouses.
+- Correcting the groom or bride on a marriage record, or deleting the record,
+  also removes the spouse link it made, so the wrong person no longer stays
+  on as a spouse.
+- A parent link that would make someone their own ancestor is refused, with a
+  message saying so.
+- "My ancestors", the ancestor badge and Overview agree: all go back 25
+  generations, and none count step- and foster-parents.
+- The tree opens much faster in large families.
+- After merging two people, saving a census, church or marriage record no
+  longer brings back an event or marriage the merge had combined.
+- Emails are sent again if the mail server is briefly away, and sign-in codes
+  and invitation links are no longer kept once sent.
+- Adding a dropdown option that already exists says so, instead of showing a
+  database error.
+- If saving a new profile photo fails, or removing one does, the old photo is
+  kept.
+- Uploading a backup or photo no longer loads the whole file into the
+  frontend server's memory.
 - English is British English throughout: dates and times are written the
   British way everywhere (the Members page's invitation dates said
   "Dec 27, 2026", and Overview's "checked at" times used a 12-hour clock),

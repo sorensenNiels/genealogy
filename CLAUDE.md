@@ -97,38 +97,13 @@ See [DEVELOPMENT_ENVIRONMENT.md](DEVELOPMENT_ENVIRONMENT.md) for the full setup.
 
 ## Commands
 
-| Command                       | What it does                                                              |
-| ----------------------------- | ------------------------------------------------------------------------- |
-| `pnpm dev`                    | Backend (:3000), frontend (:5173), and package watchers                   |
-| `pnpm build`                  | Build every package and app, in dependency order                          |
-| `pnpm check`                  | `format:check` + `lint` + `typecheck` — the gate to pass before finishing |
-| `pnpm test`                   | Vitest across the workspace                                               |
-| `pnpm lint` / `pnpm lint:fix` | oxlint                                                                    |
-| `pnpm format`                 | oxfmt, writes in place                                                    |
-| `pnpm db:generate`            | Generate a Drizzle migration from `packages/db/src/schema.ts`             |
-| `pnpm db:migrate`             | Apply pending migrations                                                  |
-| `pnpm db:studio`              | Drizzle Studio                                                            |
-
-Run `pnpm check` and `pnpm test` before reporting work as done. The Makefile
-mirrors most of these under slightly different names (`make fmt`,
+Scripts are in the root `package.json`. Run `pnpm check` and `pnpm test` before reporting work as done. The Makefile
+mirrors most of them under slightly different names (`make fmt`,
 `make db-generate`, …) — note `make lint` applies fixes, unlike `pnpm lint` —
 and adds `db-up`/`db-reset`/`redis-up` for the containers; `make help` lists
 them.
 
 ## Layout
-
-```
-apps/backend      NestJS 12 on Express, exposing a single tRPC router at /trpc
-apps/frontend     TanStack Start — renders every page (SSR + client), on
-                  React + TanStack Router/Query/Table/Form, shadcn/ui
-packages/core     Framework-free domain model (people, dates, relationships)
-packages/db       Drizzle schema + the Apache AGE (Cypher) access layer
-packages/ui       shadcn/ui components and the shared Tailwind theme
-packages/tree-chart  The tree chart, framework-free (topola + our cards) —
-                  shared by the app's tree page and the static site
-packages/static-site The static family website: page generator (Node) and
-                  the tree viewer bundle (browser)
-```
 
 Dependency direction is one-way: `frontend → ui → (nothing)`, `frontend → core`,
 `frontend → tree-chart → core`, `backend → db → core`,
@@ -195,25 +170,9 @@ AGE graph. Both sit in the same database and share one connection pool, so a wri
 can span them in a single transaction — use `inGraphTransaction` from
 `@genealogy/db` whenever you touch both, or the two halves will drift.
 
-Things to know before writing graph code:
-
-- The graph is named **`family_tree`**, not `genealogy`. `create_graph()` makes a
-  schema of the same name, and both the database and the role are called
-  `genealogy` — a graph of that name would create a `genealogy` schema that the
-  default `"$user"` search path resolves to ahead of `public`, silently diverting
-  every `CREATE TABLE` into it.
-- `search_path` is `public, ag_catalog`, in that order, and every AGE reference in
-  `packages/db` is fully qualified (`ag_catalog.cypher`, `ag_catalog.agtype`). Do
-  not reorder it to put `ag_catalog` first, as AGE's own docs suggest.
-- AGE parses the graph name, query body and result column list at plan time, so
-  **none of them can be bound parameters** — they are spliced into the SQL.
-  Treat the Cypher text as code and pass every user-supplied value through
-  `params`. `cypher()` guards this, and the guards are unit-tested; don't
-  route around them.
-- Every connection needs `LOAD 'age'` before it can parse `agtype`. `cypher()`,
-  `withGraphClient` and `inGraphTransaction` handle this; raw `pool.query` does not.
-- Variable-length traversals are depth-capped on purpose. A badly-sourced tree can
-  record someone as their own ancestor, and an unbounded match never returns.
+Before writing graph code, read [packages/db/CLAUDE.md](packages/db/CLAUDE.md):
+the graph name, `search_path` order, why Cypher text can't be parameterised,
+`LOAD 'age'` and the depth caps.
 
 ## The proxy architecture
 
@@ -222,34 +181,9 @@ the database** — its tRPC procedures, auth, and the two-store model above all
 live there. `apps/frontend`'s server side exists only to give the browser a single origin;
 it is a thin, mechanical proxy, not a second place business logic can live.
 
-Concretely:
-
-- `apps/frontend/src/server/trpc-proxy-client.ts` is one server-side tRPC vanilla
-  client (`@trpc/client`, not `@trpc/tanstack-react-query`) pointed at
-  apps/backend's `/trpc`. Its `fetch` override forwards the incoming request's
-  `cookie` header — that's the entire auth story on apps/frontend's side; there is no
-  session check of its own, because apps/backend's `protectedProcedure` still
-  runs the real one.
-- `apps/frontend/src/routes/api/auth/$.ts` is a raw byte-for-byte pass-through of every
-  `/api/auth/*` request to apps/backend's better-auth handler — method, headers,
-  body, and critically the response's `Set-Cookie` — untouched. better-auth's
-  session logic, Google OAuth flow, and cookie issuance all still run in Nest.
-- `apps/frontend/src/routes/api/people/$id/photo.ts` does the same for photo
-  upload/delete, as a Start **API route** (`server.handlers`), not a
-  `createServerFn` — `createServerFn` buffers the entire multipart body into
-  memory with no streaming (an open, unaddressed upstream limitation), which a
-  raw route sidesteps since it forwards the request unparsed.
-- Uploaded-photo `<img>` reads are the one deliberate exception: they point
-  directly at apps/backend (`publicBackendUrl` in `lib/env.ts`, the
-  `VITE_`-prefixed, client-bundle-visible counterpart of the server-only
-  `backendUrl` in `server/env.ts`) rather than through a proxy route, because a
-  plain `<img src>` isn't subject to CORS regardless and the endpoint is
-  already unauthenticated. Don't add a proxy for this unless it turns out to
-  matter — it hasn't.
-- `server/env.ts` (`backendUrl`, `process.env`-based) and `lib/env.ts`
-  (`publicBackendUrl`, `import.meta.env`-based) are deliberately separate
-  files. Don't merge them: anything in `lib/env.ts` can end up in the client
-  bundle, where `process` doesn't exist.
+The concrete pieces (the proxy client, the auth and photo pass-through routes,
+the `<img>` exception, the two `env.ts` files) are in
+[apps/frontend/CLAUDE.md](apps/frontend/CLAUDE.md).
 
 **Wiring data into a page is a two-step change**: a procedure on
 apps/backend, then a matching `createServerFn` in

@@ -21,11 +21,10 @@ export const MAIL_QUEUE = "mail";
 export const SEND_MAIL_JOB = "send";
 
 /**
- * Owns the SMTP transport and Handlebars rendering; `MailQueueRouter`
- * enqueues, `MailProcessor` calls `sendNow` once BullMQ hands the job to a
- * worker. Split from the processor the same way `SettingsService` is split
- * from `SettingsRouter` — this class has no BullMQ-specific code in it and
- * could be unit-tested without a queue at all.
+ * Owns the SMTP transport and Handlebars rendering. Other services call
+ * `enqueueMail`; `MailProcessor` calls `sendNow` once BullMQ hands the job to
+ * a worker. Deliberately no tRPC procedure: nothing outside the backend may
+ * choose what is mailed to whom.
  *
  * `SMTP_HOST` is optional config (see env.ts), same pattern as
  * `IMMICH_URL`/`IMMICH_API_KEY`: without it, `nodemailer`'s `jsonTransport`
@@ -67,12 +66,11 @@ export class MailService {
 
   /**
    * Enqueues the job; the actual send happens later, off the request, in
-   * `MailProcessor`. `secret`: the mail carries something that mustn't
-   * outlive the send (a sign-in code), so the finished job, its data
-   * included, is dropped from Redis instead of kept for inspection.
+   * `MailProcessor`. Retries and clean-up are the queue's defaults, set in
+   * `MailModule`.
    */
-  async enqueueMail(input: SendMail, { secret = false }: { secret?: boolean } = {}): Promise<void> {
-    await this.queue.add(SEND_MAIL_JOB, input, secret ? { removeOnComplete: true } : {});
+  async enqueueMail(input: SendMail): Promise<void> {
+    await this.queue.add(SEND_MAIL_JOB, input);
   }
 
   /** Renders `input.template` with `input.context` and hands the result to the transport. Called only by `MailProcessor`. */

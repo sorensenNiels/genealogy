@@ -7,6 +7,7 @@ import {
   eligibleVirtualAssetsInputSchema,
   immichAlbumIdSchema,
   immichAssetIdSchema,
+  immichPersonIdSchema,
   listAlbumsInputSchema,
   personIdSchema,
   reorderAlbumAssetsInputSchema,
@@ -49,7 +50,7 @@ export const listPersonPhotos = createServerFn({ method: "GET" })
   .handler(({ data }) => trpcProxy.immich.photos.query(data));
 
 export const linkImmichPerson = createServerFn({ method: "POST" })
-  .validator(z.object({ personId: personIdSchema, immichPersonId: z.string().min(1) }))
+  .validator(z.object({ personId: personIdSchema, immichPersonId: immichPersonIdSchema }))
   .handler(({ data }) => trpcProxy.immich.link.mutate(data));
 
 export const unlinkImmichPerson = createServerFn({ method: "POST" })
@@ -61,7 +62,7 @@ export const listImmichAlbums = createServerFn({ method: "GET" })
   .handler(({ data }) => trpcProxy.immich.listAlbums.query(data));
 
 export const listAlbumAssets = createServerFn({ method: "GET" })
-  .validator(z.object({ albumId: z.string().min(1) }))
+  .validator(z.object({ albumId: immichAlbumIdSchema }))
   .handler(({ data }) => trpcProxy.immich.albumAssets.query(data));
 
 export const getImmichAlbum = createServerFn({ method: "GET" })

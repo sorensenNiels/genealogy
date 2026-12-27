@@ -568,7 +568,7 @@ function FamilyTree({
 
       // Each new person's *other* parents who are already on the canvas — a
       // grandchild loaded under one parent also belongs to that parent's
-      // spouse. Same gap the initial load fills with `parentEdgesAmong`;
+      // spouse. Same gap `treeAround` fills on the initial load;
       // these come with their parentage, which the panel needs for
       // Father/Mother.
       const onCanvas = new Set([
@@ -1177,13 +1177,14 @@ function AddRelativeDialog({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { canEdit } = usePermissions();
+  const linkParentMutation = useMutation({ mutationFn: linkParent });
   const close = (next: boolean) => {
+    if (!next) linkParentMutation.reset();
     onOpenChange(next);
   };
 
   const kindLabel = t(`tree.kind.${kind}`);
 
-  const linkParentMutation = useMutation({ mutationFn: linkParent });
   const linkSpouseMutation = useMutation({ mutationFn: linkSpouse });
   const createPersonMutation = useMutation({ mutationFn: createPerson });
 
@@ -1253,6 +1254,9 @@ function AddRelativeDialog({
           onSelect={(person) => void link(person)}
           excludeIds={new Set([subjectId, ...(excludeIds ?? [])])}
         />
+        {linkParentMutation.error && (
+          <p className="text-sm text-destructive">{linkParentMutation.error.message}</p>
+        )}
         <Button
           variant="ghost"
           size="sm"
