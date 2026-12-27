@@ -53,4 +53,4 @@ USER node
 # `packageManager` in the root package.json — corepack enforces that match on
 # every invocation, so a mismatch here just costs a redundant download, not a
 # wrong version.
-RUN corepack prepare --activate pnpm@12.5.1
+RUN corepack prepare --activate pnpm@12.31.0

@@ -1,5 +1,5 @@
 import type { HistoricalDate, TreeDateDetail } from "@genealogy/core";
-import type { JsonEvent, JsonFam, JsonGedcomData, JsonIndi } from "topola";
+import type { EventRecord, FamilyRecord, ModelData, PersonRecord } from "topola";
 
 /** The fields of a tree person this conversion reads — a structural subset of `person.tree`'s rows. */
 export interface TopolaSourcePerson {
@@ -79,7 +79,7 @@ export function chosenParents(
 function partnerSlots(
   partnerIds: readonly string[],
   genderOf: (id: string) => string | undefined,
-): Pick<JsonFam, "husb" | "wife"> {
+): Pick<FamilyRecord, "husb" | "wife"> {
   const [a, b] = partnerIds.toSorted() as [string, string | undefined];
   if (b === undefined) return genderOf(a) === "F" ? { wife: a } : { husb: a };
   if (genderOf(a) === "F" && genderOf(b) !== "F") return { husb: b, wife: a };
@@ -87,7 +87,7 @@ function partnerSlots(
 }
 
 /** A topola event, with only the parts we have — `exactOptionalPropertyTypes` rules out `undefined` fields. */
-function event(dateText: string | null, place: string | null): JsonEvent | null {
+function event(dateText: string | null, place: string | null): EventRecord | null {
   if (dateText === null && place === null) return null;
   return {
     ...(dateText !== null ? { date: { text: dateText } } : {}),
@@ -107,15 +107,12 @@ function earliestOf(person: TopolaSourcePerson | undefined): string {
  * one-partner family; a couple with no children still gets a family so
  * they're drawn side by side.
  */
-export function toTopolaJson(
-  tree: TopolaSourceTree,
-  options: TopolaConversionOptions,
-): JsonGedcomData {
+export function toTopolaJson(tree: TopolaSourceTree, options: TopolaConversionOptions): ModelData {
   const peopleById = new Map(tree.people.map((person) => [person.id, person]));
   const genderOf = (id: string) => peopleById.get(id)?.gender;
 
-  const families = new Map<string, JsonFam>();
-  const familyFor = (partnerIds: readonly string[]): JsonFam => {
+  const families = new Map<string, FamilyRecord>();
+  const familyFor = (partnerIds: readonly string[]): FamilyRecord => {
     const id = familyId(partnerIds);
     let family = families.get(id);
     if (!family) {
@@ -159,7 +156,7 @@ export function toTopolaJson(
     }
   }
 
-  const indis = tree.people.map((person): JsonIndi => {
+  const indis = tree.people.map((person): PersonRecord => {
     const birth = event(person.birth ? options.formatDate(person.birth) : null, person.birthPlace);
     // A deceased person with no recorded death still gets topola's bare
     // "+" (`confirmed`), the same signal as the old cards' deceased badge.

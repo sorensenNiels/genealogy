@@ -1,5 +1,5 @@
 import type { TreeChartKind, TreeSettings } from "@genealogy/core";
-import type { JsonGedcomData, TreeCard } from "@genealogy/tree-chart";
+import type { ModelData, TreeCard } from "@genealogy/tree-chart";
 import type { ChartPoint, TreeChart } from "@genealogy/tree-chart/chart";
 import { Button } from "@genealogy/ui/components/button";
 import { MaximizeIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
@@ -10,7 +10,7 @@ import { exportTree, type TreeExportFormat } from "../lib/tree-export";
 
 export type { ChartPoint } from "@genealogy/tree-chart/chart";
 
-/** The charts the tree page offers — each maps to one topola chart class. */
+/** The charts the tree page offers — see `CHART_SHAPE` in `@genealogy/tree-chart`. */
 export type ChartKind = TreeChartKind;
 
 /** What the tree page can ask of the chart. */
@@ -28,8 +28,8 @@ export interface TreeChartApi {
  * React never renders inside.
  *
  * Client-only by construction: the chart is loaded with a dynamic `import()`
- * inside an effect, which never runs during SSR — topola is CommonJS-only
- * and needs the DOM.
+ * inside an effect, which never runs during SSR — topola
+ * needs the DOM.
  *
  * The chart is rebuilt only when the chart kind, orientation, language or
  * animation/initial-zoom setting changes. Everything else — loading more,
@@ -52,7 +52,7 @@ export function TopolaChart({
   canAdd,
   onAddMenu,
 }: {
-  data: JsonGedcomData;
+  data: ModelData;
   /** What each person's card shows, by id. */
   cards: ReadonlyMap<string, TreeCard>;
   /** The marriage line's "⚭ 1874", by `marriageKey`. */
@@ -133,7 +133,6 @@ export function TopolaChart({
           selectedId: props.selectedId,
           chartKind,
           horizontal,
-          locale: i18n.language,
           labels: {
             chart: props.t("tree.chartLabel"),
             keyboardHelp: props.t("tree.keyboardHelp"),

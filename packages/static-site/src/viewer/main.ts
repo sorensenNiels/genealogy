@@ -130,7 +130,6 @@ function start(data: TreeData, host: HTMLElement) {
       selectedId,
       chartKind: kind,
       horizontal: orientation === "horizontal",
-      locale: data.language,
       labels: {
         chart: strings.chartLabel,
         keyboardHelp: strings.keyboardHelp,

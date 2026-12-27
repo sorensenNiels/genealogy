@@ -109,7 +109,7 @@ Dependency direction is one-way: `frontend → ui → (nothing)`, `frontend → 
 `frontend → tree-chart → core`, `backend → db → core`,
 `backend → static-site → core` (`static-site → tree-chart` only for its browser
 bundle). `@genealogy/tree-chart` is DOM-free and safe anywhere; the chart
-itself is `@genealogy/tree-chart/chart` (topola, CommonJS, needs the DOM) —
+itself is `@genealogy/tree-chart/chart` (topola, needs the DOM) —
 load it with a dynamic `import()` in an effect, never at module level. `apps/frontend` never touches `packages/db` — it has no
 database access at all. Its server side (`apps/frontend/src/server/`) is a proxy:
 every server function calls apps/backend's tRPC router over HTTP through a
@@ -146,9 +146,10 @@ Relative imports in Node-targeted packages (`core`, `db`, `backend`) must carry 
 explicit `.js` extension — `import { x } from "./thing.js"` — even though the file
 is `thing.ts`. The frontend and `ui` use bundler resolution and omit extensions.
 
-**TypeScript is pinned to 6.x, not 7.** TypeScript 7.0 ships the `tsc` executable
-only and drops the programmatic compiler API that `nest build` and `nest start`
-call into. Do not bump `typescript` in the catalog until 7.1 restores it.
+**TypeScript is pinned to 6.x, not 7.** TypeScript 7 drops the programmatic
+compiler API that `nest build` and `nest start` call into; 7.1 added a different
+API, not the old one, and `@nestjs/cli` 12.1 refuses it. Do not bump `typescript`
+in the catalog until the Nest CLI supports 7.x.
 
 **Third-party versions live in one place.** `pnpm-workspace.yaml` holds a
 `catalog:`; package manifests depend on `"catalog:"` rather than a literal range.

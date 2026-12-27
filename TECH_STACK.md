@@ -10,23 +10,22 @@ each piece was added (September–October 2026).
 | ------------------------------- | -------------------------------------- | -------------------------- |
 | Runtime                         | Node.js                                | 24 LTS                     |
 | Language                        | TypeScript                             | 6.0.3                      |
-| Package manager                 | pnpm (workspaces + catalog)            | 12.5.1                     |
-| Build orchestration             | Turborepo                              | 2.11.2                     |
-| Lint / format                   | oxlint / oxfmt                         | 1.83.0 / 0.68.0            |
-| Tests                           | Vitest                                 | 5.0.1                      |
-| Backend                         | NestJS on Express                      | 12.0.3 / Express 5.2.0     |
-| API contract                    | tRPC + superjson + Zod                 | 11.19.0 / 2.2.6 / 4.6.5    |
-| Relational ORM                  | Drizzle ORM + drizzle-kit              | 0.45.2 / 0.31.10           |
+| Package manager                 | pnpm (workspaces + catalog)            | 12.31.0                    |
+| Build orchestration             | Turborepo                              | 2.11.17                    |
+| Lint / format                   | oxlint / oxfmt                         | 1.99.0 / 0.84.0            |
+| Tests                           | Vitest                                 | 5.1.2                      |
+| Backend                         | NestJS on Express                      | 12.7.6 / Express 5.3.0     |
+| API contract                    | tRPC + superjson + Zod                 | 11.37.2 / 2.2.7 / 4.6.7    |
+| Relational ORM                  | Drizzle ORM + drizzle-kit              | 0.45.4 / 0.31.11           |
 | Database                        | PostgreSQL + Apache AGE + PostGIS      | 18 / 1.8.0 / 3.6           |
-| Background jobs                 | BullMQ on Valkey (Redis-compatible)    | 6.3.9 / 9                  |
-| Frontend                        | React + TanStack Start (Vite)          | 19.3.0 / 1.168 / 8.3.0     |
-| Routing / data / tables / forms | TanStack Router, Query, Table, Form    | 1.170 / 5.103 / 9.2 / 1.33 |
-| Components                      | shadcn/ui (React Aria) on Tailwind     | new-york, slate / 4.3.3    |
-| Animation                       | motion                                 | 13.4.0                     |
-| Markdown notes                  | MDXEditor / react-markdown             | 4.2.5 / 10.1.0             |
-| Internationalization            | i18next + react-i18next                | 26.4.2 / 17.0.15           |
-| Authentication                  | better-auth                            | 1.7.5                      |
-| Tree view                       | topola + d3-zoom                       | 3.10.4 / 3.0.0             |
+| Background jobs                 | BullMQ on Valkey (Redis-compatible)    | 6.9.2 / 9                  |
+| Frontend                        | React + TanStack Start (Vite)          | 19.3.1 / 1.170 / 8.4.6     |
+| Routing / data / tables / forms | TanStack Router, Query, Table, Form    | 1.172 / 5.108 / 9.3 / 1.33 |
+| Components                      | shadcn/ui (React Aria) on Tailwind     | new-york, slate / 4.3.5    |
+| Markdown notes                  | MDXEditor / react-markdown             | 5.0.4 / 10.1.0             |
+| Internationalization            | i18next + react-i18next                | 27.2.17 / 18.0.5           |
+| Authentication                  | better-auth                            | 1.7.32                     |
+| Tree view                       | topola + d3-zoom                       | 4.4.1 / 3.0.1              |
 | Photo library                   | Immich (self-hosted, separate service) | 3.2.2                      |
 
 ## Repository shape
@@ -68,10 +67,10 @@ them.
 
 ### TypeScript 6, not 7
 
-TypeScript 7.0 (the native port) ships the `tsc` executable only and drops the
-programmatic compiler API. The Nest CLI calls into that API, so `nest build` and
-`nest start` fail outright on 7.0. The API is expected back in 7.1; the catalog
-entry carries a comment marking that as the upgrade trigger. The decorator and
+TypeScript 7 (the native port) drops the programmatic compiler API the Nest CLI
+calls into, so `nest build` and `nest start` fail outright. 7.1 added an API, but
+a different one, and `@nestjs/cli` 12.1.0 still refuses it (checked 2026-12-27).
+The upgrade trigger is a Nest CLI that supports 7.x. The decorator and
 metadata emit TypeScript 7 produces was verified as correct — this is purely
 about tooling, not language features.
 
@@ -266,8 +265,7 @@ below. Motion and the `useOverlayTransition` hook went with wave C: Base UI
 animates its own enter/exit (`data-starting-style`, `tw-animate-css`). A user-directed reversal of the earlier move away
 from Base UI: shadcn's Base UI styles are now first-class in its CLI
 (`shadcn add` works unmodified instead of every file being hand-ported), and
-`@base-ui/react` is actively developed (mui/base-ui pushed daily; pinned at
-1.8.0 to stay outside `minimumReleaseAge`). Registry style: `base-nova`,
+`@base-ui/react` is actively developed (mui/base-ui pushed daily). Registry style: `base-nova`,
 picked over `base-vega` from a side-by-side on `/dev/components`.
 
 Two layers in `packages/ui/src/components/`:
@@ -1296,7 +1294,7 @@ native-submission case, so `SaveButton` lets a caller override `type` to
 
 The tree view (`/tree`) draws with [topola](https://github.com/PeWu/topola), a
 genealogy-chart library on D3, plus `d3-zoom` for pan/zoom (topola has none).
-It offers three of topola's charts — relatives (the default: ancestors and
+It offers three charts — relatives (the default: ancestors and
 descendants plus siblings, aunts/uncles and cousins, as far as they're
 loaded), ancestors and descendants; hourglass was offered at first and
 dropped as a subset of relatives — each top-down or left-to-right (`?view=` and `?orientation=`
@@ -1343,16 +1341,16 @@ GEDCOM dates and has no Danish qualifiers.
 
 **The chart and its wrapper** (`createTreeChart` in
 `packages/tree-chart/src/chart.ts`; `apps/frontend/src/routes/-topola-chart.tsx`
-wraps it for React). Topola is CommonJS-only and needs the DOM, so the
+wraps it for React). Topola needs the DOM, so the
 package keeps it out of its main entry: `@genealogy/tree-chart` is the
 DOM-free half (data conversion, cards, navigation), and
 `@genealogy/tree-chart/chart` — loaded with a dynamic `import()` in an
-effect, never during SSR — is the chart. It draws into an `<svg>` it finds
-by selector and sets that svg's size and its `<g>`'s translate itself, so
+effect, never during SSR — is the chart. It draws into an `<svg>` we
+give it and sets that svg's size and its `<g>`'s translate itself, so
 d3-zoom sits on an outer svg with its own transform layer. The chart is
 rebuilt only when the chart type, direction, language or animation setting
-changes; a data change (load more, add, remove) is `update` — `setData` +
-`render` on the same handle — so topola animates it and the user's pan/zoom
+changes; a data change (load more, add, remove) is `update` —
+`patchConfig` on the same handle — so topola animates it and the user's pan/zoom
 stays. The minimap and keyboard handling live in the chart too (drawn with
 D3, styled by `tree-chart.css`); the zoom buttons are the host's, so the
 app keeps its own `Button`s.
@@ -1374,9 +1372,8 @@ unconnected to what's loaded shows "Loading…" until their tree comes. The
 panel's selection is stored with the root it was made under, so a new
 centre selects itself without an effect.
 
-**Navigating by card position.** The card renderer reports every drawn
-card's centre at the end of each render (`onPositions`), computed from the
-layout rather than read off the DOM — so it's the final position even while
+**Navigating by card position.** After each render `cardPositions` works out
+every drawn card's centre from topola's layout rather than read off the DOM — so it's the final position even while
 cards are still animating, and cards topola is fading out aren't in it.
 Find in tree, the minimap and arrow-key movement all work from that map.
 Arrow keys are spatial (`nearestCard` in `tree-chart/src/tree-navigation.ts`, tested):
@@ -1437,20 +1434,24 @@ rather than as a raw transform, which would point elsewhere once more
 people load. Both are off when `rememberLastView` is.
 
 **The cards** (`packages/tree-chart/src/card-renderer.ts`) are a
-topola renderer of our own, extending its `CompositeRenderer` (which does the
-size bookkeeping and the points lines attach to), drawn with D3 since topola
-calls it with D3 selections. A card is fixed-size: the photo (or tinted initials)
+topola node plug-in of our own over its `createCoupleAssembler` (which puts
+partners side by side), drawn with D3. A card is fixed-size: the photo (or tinted initials)
 on the left with a ♂/♀ badge over one corner and, for someone deceased, a
 black mourning band across the other, then a left-aligned name,
 `* 1850 † 1921` and a place; the text comes from our own rows
 (`treeCard` in `topola-data.ts`), not topola's GEDCOM fields. Fixed size also
-sidesteps topola's text measuring, which reads the first `<svg>` in the
-document (often a hidden icon, which measures 0). Two layout limits shaped
-it: topola's gaps between boxes are hard-coded (15px across, 34px between
-generations), so each card reports a box padded on every side and draws
-inside it — that padding is the spacing; and lines run to box centres, so
-cards are opaque and drawn over them. Colours are in `styles.css` under
-`.topola-chart`, from the theme tokens.
+means topola never has to measure text. Each card reports a box padded on
+every side and draws inside it, because topola leaves no gap between
+partners; and lines run to card centres, so cards are opaque and drawn over
+them. Colours are in `tree-chart.css` under `.topola-chart`, from the theme
+tokens — except the lines', which topola's own generated stylesheet would
+override, so `chart.ts` passes those as topola's theme.
+
+**topola 4 (December 2026)** was a rewrite: ESM, a `FamilyGraph` instead of
+raw JSON, and one `hourglass` chart in place of separate ancestor and
+descendant ones. Its ancestors-only chart also draws the centre person's
+spouses and can climb the spouse's ancestors; `graphFor` hides marriages
+there, so ours stays one person's pedigree.
 
 **Relationship labels and marriage years** (both on by default, each a
 Settings switch). Under each name, how the person is related to the centre

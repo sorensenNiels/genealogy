@@ -1,14 +1,12 @@
 import type { TreeSettings } from "@genealogy/core";
 import { select, type Selection } from "d3-selection";
 import {
-  CompositeRenderer,
-  type FamDetails,
-  type IndiDetails,
-  type Renderer,
-  type RendererOptions,
-  type TreeEntry,
-  type TreeNode,
-  type TreeNodeSelection,
+  createCoupleAssembler,
+  isHorizontalDirection,
+  type CoreTheme,
+  type LayoutResult,
+  type MeasuredNode,
+  type NodePlugin,
 } from "topola";
 
 import type { TreeCard } from "./topola-data";
@@ -21,13 +19,15 @@ export const CARD_WIDTH = 248;
 export const CARD_HEIGHT = 72;
 /**
  * Each card reports a box this much bigger on every side than it draws.
- * Topola's own gaps between boxes are fixed (15px across, 34px between
- * generations) and not configurable, and with them cards sat almost on top
- * of each other; the padding is how we get room to breathe. Lines still
+ * With only topola's own gaps between boxes (15px across, 34px between
+ * generations) cards sat almost on top of each other, and partners have no
+ * gap at all; the padding is how we get room to breathe. Lines still
  * meet the cards: they run to the box centres, under the opaque cards.
  */
 const PAD_X = 14;
 const PAD_Y = 10;
+const BOX_WIDTH = CARD_WIDTH + PAD_X * 2;
+const BOX_HEIGHT = CARD_HEIGHT + PAD_Y * 2;
 const PHOTO_SIZE = 52;
 const INSET = 10;
 /** Photo on the left, text after it. */
@@ -53,7 +53,7 @@ function truncate(text: string, maxChars: number): string {
 
 const GENDER_CLASS = { M: "male", F: "female", U: "unknown" } as const;
 
-/** A card's centre, in the coordinates of topola's own `<g>` (add the render's `origin` for the inner svg). */
+/** A card's centre, in the coordinates of the svg topola draws into. */
 export interface CardPosition {
   x: number;
   y: number;
@@ -66,6 +66,8 @@ export interface CardRendererHooks {
   marriageLabel: (aId: string, bId: string) => string | null;
   /** Read at draw time, so a settings change shows on the next render. */
   settings: () => TreeSettings;
+  /** A card was clicked. */
+  onSelect: (id: string) => void;
   /** A card was right-clicked, at this point on the page (`clientX`/`clientY`). */
   onContextMenu: (id: string, clientX: number, clientY: number) => void;
   /** Whether to draw the "+" at all — editors only, since it changes the tree. */
@@ -74,159 +76,122 @@ export interface CardRendererHooks {
   onAddMenu: (id: string, clientX: number, clientY: number) => void;
   /** The "+" button's accessible name, e.g. "Add a relative of Anders Jensen". */
   addLabel: (id: string) => string;
-  /**
-   * Every drawn person's card centre, reported at the end of each render.
-   * Computed from the layout, not read off the DOM, so it's the final
-   * position even while topola is still animating cards into place — and
-   * it leaves out cards topola is fading out. A person drawn twice
-   * (pedigree collapse) keeps the first.
-   */
-  onPositions: (positions: Map<string, CardPosition>) => void;
 }
 
-interface CardDatum {
-  indi: TreeEntry;
-  generation: number | undefined;
-  x: number;
-  y: number;
+/** What each `g.indi` element carries as its D3 datum. */
+export interface CardDatum {
+  id: string;
 }
 
 /**
- * Builds topola's renderer class for our cards. A factory because topola
- * instantiates the class itself, so the hooks can only reach it through a
- * closure. The base class does the sizing bookkeeping and the anchor points
- * lines attach to; this only says how big a card is and how to draw it.
+ * Topola's node plug-in for our cards. Its couple assembler puts partners
+ * side by side; this says how big a card is, how to draw it, and what goes
+ * between partners. There's no `resizeNode`, since a card never changes size.
  */
-export function createCardRendererClass(hooks: CardRendererHooks) {
+export function createCardNodePlugin(hooks: CardRendererHooks): NodePlugin {
   const { cardFor, settings } = hooks;
-  return class CardRenderer extends CompositeRenderer implements Renderer {
-    constructor(readonly rendererOptions: RendererOptions<IndiDetails, FamDetails>) {
-      super(rendererOptions);
-    }
+  const couples = createCoupleAssembler<CoreTheme>({
+    personBox: {
+      namespace: "cards",
+      defaultTheme: {},
+      // Styling lives in tree-chart.css under `.topola-chart`, with the theme tokens.
+      getCss: () => "",
+      measureBox: () => ({ width: BOX_WIDTH, height: BOX_HEIGHT }),
+      drawBox(group, { personId: id }) {
+        const info = cardFor(id);
+        const directLine = settings().highlightDirectLine && info?.isDirectLine;
+        const card = select(group)
+          .append("g")
+          .datum<CardDatum>({ id })
+          .attr(
+            "class",
+            `indi ${GENDER_CLASS[info?.gender ?? "U"]}${directLine ? " direct-line" : ""}`,
+          )
+          .attr("transform", `translate(${PAD_X}, ${PAD_Y})`)
+          .on("click", () => hooks.onSelect(id))
+          // Right-click selects the card too, then opens its menu instead of
+          // the browser's.
+          .on("contextmenu", (event: MouseEvent) => {
+            event.preventDefault();
+            hooks.onSelect(id);
+            hooks.onContextMenu(id, event.clientX, event.clientY);
+          });
+        drawCard(card, info, settings());
+        if (hooks.canAdd()) drawAddButton(card, id, hooks);
+      },
+    },
+  });
 
-    getPreferredIndiSize(): [number, number] {
-      return [CARD_WIDTH + PAD_X * 2, CARD_HEIGHT + PAD_Y * 2];
-    }
-
-    // Styling lives in tree-chart.css under `.topola-chart`, with the theme tokens.
-    getCss(): string {
-      return "";
-    }
-
-    render(enter: TreeNodeSelection, update: TreeNodeSelection): void {
-      const horizontal = Boolean(this.rendererOptions.horizontal);
-      const nodes = enter.merge(update);
-      // Redrawn from scratch each render: cheap at tree sizes, and a card's
-      // content (a name just edited, a photo just set) is always current.
-      nodes.selectAll("g.cards").remove();
-      const cards = nodes.append("g").attr("class", "cards");
-
+  return {
+    sizeNodes(nodes, ctx) {
+      const measured = new Map<string, MeasuredNode>();
+      for (const [id, node] of couples.sizeNodes(nodes, ctx)) {
+        // Lines run to the middle of the cards, under them, rather than to
+        // the edge of the padded box — which would stop short of the card.
+        const along = -node.extents.alongBefore / 2;
+        const { indiParents, spouseParents, children } = node.anchors;
+        measured.set(id, {
+          ...node,
+          anchors: {
+            indiParents: { ...indiParents, along },
+            spouseParents: { ...spouseParents, along },
+            children: { ...children, along },
+          },
+        });
+      }
+      return measured;
+    },
+    drawNode(group, node, ctx) {
+      const { indiId, spouseId } = node;
+      if (indiId === undefined || spouseId === undefined) {
+        couples.drawNode(group, node, ctx);
+        return;
+      }
+      // A node's (0, 0) is where the partners' boxes meet, on the side
+      // towards their children; the line is halfway up the cards.
+      const horizontal = isHorizontalDirection(ctx.direction);
+      const cx = horizontal ? -BOX_WIDTH / 2 : 0;
+      const cy = horizontal ? 0 : -BOX_HEIGHT / 2;
       // A short marriage line in the gap between partners; the line down to
       // their children starts from its middle.
-      cards
-        .filter((node) => Boolean(node.data.indi && node.data.spouse))
+      select(group)
         .append("line")
         .attr("class", "marriage")
-        .attr("x1", (node) =>
-          horizontal ? PAD_X + CARD_WIDTH / 2 : node.data.indi!.width! - PAD_X,
-        )
-        .attr("x2", (node) =>
-          horizontal ? PAD_X + CARD_WIDTH / 2 : node.data.indi!.width! + PAD_X,
-        )
-        .attr("y1", (node) =>
-          horizontal ? node.data.indi!.height! - PAD_Y : PAD_Y + CARD_HEIGHT / 2,
-        )
-        .attr("y2", (node) =>
-          horizontal ? node.data.indi!.height! + PAD_Y : PAD_Y + CARD_HEIGHT / 2,
-        );
-
-      const current = settings();
-      const card = cards
-        .selectAll<SVGGElement, CardDatum>("g.indi")
-        .data((node) => cardData(node.data, horizontal))
-        .enter()
-        .append("g")
-        .attr("class", (datum) => {
-          const info = cardFor(datum.indi.id);
-          const directLine = current.highlightDirectLine && info?.isDirectLine;
-          return `indi ${GENDER_CLASS[info?.gender ?? "U"]}${directLine ? " direct-line" : ""}`;
-        })
-        .attr("transform", (datum) => `translate(${datum.x + PAD_X}, ${datum.y + PAD_Y})`)
-        .on("click", (_event, datum) =>
-          this.rendererOptions.indiCallback?.({
-            id: datum.indi.id,
-            generation: datum.generation ?? 0,
-          }),
-        )
-        // Right-click selects the card too, then opens its menu instead of
-        // the browser's.
-        .on("contextmenu", (event: MouseEvent, datum) => {
-          event.preventDefault();
-          this.rendererOptions.indiCallback?.({
-            id: datum.indi.id,
-            generation: datum.generation ?? 0,
-          });
-          hooks.onContextMenu(datum.indi.id, event.clientX, event.clientY);
-        });
-
-      card.each(function (datum) {
-        drawCard(select(this), cardFor(datum.indi.id), current);
-      });
-
+        .attr("x1", horizontal ? cx : -PAD_X)
+        .attr("x2", horizontal ? cx : PAD_X)
+        .attr("y1", horizontal ? -PAD_Y : cy)
+        .attr("y2", horizontal ? PAD_Y : cy);
+      couples.drawNode(group, node, ctx);
       // After the cards, so the label sits over their inner edges: it's
       // wider than the 28px gap it's centred in (see `drawMarriageLabel`).
-      if (current.showMarriageYear) {
-        cards
-          .filter((node) => Boolean(node.data.indi && node.data.spouse))
-          .each(function (node) {
-            const label = hooks.marriageLabel(node.data.indi!.id, node.data.spouse!.id);
-            if (!label) return;
-            const indi = node.data.indi!;
-            drawMarriageLabel(
-              select(this),
-              label,
-              horizontal ? PAD_X + CARD_WIDTH / 2 : indi.width!,
-              horizontal ? indi.height! : PAD_Y + CARD_HEIGHT / 2,
-            );
-          });
-      }
-      if (hooks.canAdd()) {
-        card.each(function (datum) {
-          drawAddButton(select(this), datum.indi.id, hooks);
-        });
-      }
-
-      const positions = new Map<string, CardPosition>();
-      nodes.each((node) => {
-        const left = node.x - node.data.width! / 2;
-        const top = node.y - node.data.height! / 2;
-        for (const datum of cardData(node.data, horizontal)) {
-          if (positions.has(datum.indi.id)) continue;
-          positions.set(datum.indi.id, {
-            x: left + datum.x + PAD_X + CARD_WIDTH / 2,
-            y: top + datum.y + PAD_Y + CARD_HEIGHT / 2,
-          });
-        }
-      });
-      hooks.onPositions(positions);
-    }
+      const label = settings().showMarriageYear ? hooks.marriageLabel(indiId, spouseId) : null;
+      if (label) drawMarriageLabel(select(group), label, cx, cy);
+    },
   };
 }
 
-/** The (one or two) people in a topola node, with their offsets inside it. */
-function cardData(node: TreeNode, horizontal: boolean): CardDatum[] {
-  const result: CardDatum[] = [];
-  if (node.indi) result.push({ indi: node.indi, generation: node.generation, x: 0, y: 0 });
-  if (node.spouse) {
-    const offset = node.indi ? (horizontal ? node.indi.height! : node.indi.width!) : 0;
-    result.push({
-      indi: node.spouse,
-      generation: node.generation,
-      x: horizontal ? 0 : offset,
-      y: horizontal ? offset : 0,
-    });
+/**
+ * Every drawn person's card centre, by id, in the chart's own coordinates.
+ * Computed from the layout, not read off the DOM, so it's the final position
+ * even while topola is still animating cards into place — and it leaves out
+ * cards topola is fading out. A person drawn twice (pedigree collapse) keeps
+ * the first, except that the centre person's own node always wins.
+ */
+export function cardPositions({
+  nodes,
+  origin: [originX, originY],
+}: Pick<LayoutResult, "nodes" | "origin">): Map<string, CardPosition> {
+  const positions = new Map<string, CardPosition>();
+  for (const node of [...nodes.filter((n) => n.isRoot), ...nodes.filter((n) => !n.isRoot)]) {
+    for (const region of node.regions) {
+      if (region.kind !== "person" || positions.has(region.id)) continue;
+      positions.set(region.id, {
+        x: originX + node.x + region.x + region.width / 2,
+        y: originY + node.y + region.y + region.height / 2,
+      });
+    }
   }
-  return result;
+  return positions;
 }
 
 function drawCard(

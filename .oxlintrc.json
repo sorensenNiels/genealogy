@@ -44,7 +44,11 @@
       "rules": {
         // The automatic JSX runtime ("jsx": "react-jsx") makes importing React
         // to use JSX unnecessary.
-        "react/react-in-jsx-scope": "off"
+        "react/react-in-jsx-scope": "off",
+        // The React Compiler's versions of react-hooks/exhaustive-deps, which
+        // stays on. With both, every deliberate exception needs suppressing twice.
+        "react/exhaustive-effect-dependencies": "off",
+        "react/memo-dependencies": "off"
       }
     },
     {

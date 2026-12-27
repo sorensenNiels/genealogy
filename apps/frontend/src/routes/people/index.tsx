@@ -311,7 +311,7 @@ function People() {
   // The member's own column choice, else the site's — a Set so the columns
   // memo below only reruns when the choice itself changes.
   const columnChoice = preferences.data?.columns ?? settings.defaultColumns;
-  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  // oxlint-disable-next-line react-hooks/exhaustive-deps, react/use-memo
   const visibleColumns = useMemo(() => new Set<string>(columnChoice), [columnChoice.join(",")]);
 
   /**

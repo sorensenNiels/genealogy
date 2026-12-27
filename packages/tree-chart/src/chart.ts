@@ -4,22 +4,24 @@ import { select } from "d3-selection";
 import "d3-transition";
 import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
 import {
-  AncestorChart,
   createChart,
-  DescendantChart,
-  RelativesChart,
-  type JsonGedcomData,
+  createModelGraph,
+  type ChartConfig,
+  type FamilyGraph,
+  type ModelData,
 } from "topola";
 
 import {
   CARD_HEIGHT,
   CARD_RADIUS,
   CARD_WIDTH,
-  createCardRendererClass,
+  cardPositions,
+  createCardNodePlugin,
   PHOTO_CLIP,
   PHOTO_CLIP_ID,
   TEXT_CLIP,
   TEXT_CLIP_ID,
+  type CardDatum,
   type CardPosition,
 } from "./card-renderer";
 import { marriageKey, type TreeCard } from "./topola-data";
@@ -33,7 +35,7 @@ export interface ChartPoint {
 
 /** What the chart draws — everything that can change without rebuilding it (see `TreeChart.update`). */
 export interface TreeChartData {
-  data: JsonGedcomData;
+  data: ModelData;
   /** What each person's card shows, by id. */
   cards: ReadonlyMap<string, TreeCard>;
   /** Display settings from the Settings page — see `treeSettingsSchema`. */
@@ -60,11 +62,9 @@ export interface TreeChartLabels {
 }
 
 export interface TreeChartOptions extends TreeChartData {
-  /** Fixed for the chart's life, like `horizontal` and `locale` — a change means a new chart. */
+  /** Fixed for the chart's life, like `horizontal` — a change means a new chart. */
   chartKind: TreeChartKind;
   horizontal: boolean;
-  /** Topola's own locale, for the little it formats itself. */
-  locale: string;
   selectedId: string;
   labels: TreeChartLabels;
   /** A card was clicked or reached with the arrow keys. */
@@ -142,9 +142,30 @@ interface ViewTransform {
 /** How a view change moves: at once, as a pan of its own, or in step with topola's card animation. */
 type ViewMotion = "instant" | "pan" | "withChart";
 
+/** The topola chart behind each kind we offer. */
+export const CHART_SHAPE: Record<
+  TreeChartKind,
+  Pick<ChartConfig, "chart" | "maxAncestorGenerations" | "maxDescendantGenerations">
+> = {
+  relatives: { chart: "relatives" },
+  ancestors: { chart: "hourglass", maxDescendantGenerations: 0 },
+  descendants: { chart: "hourglass", maxAncestorGenerations: 0 },
+};
+
+/**
+ * Topola's ancestors chart also draws the centre person's spouses and, with a
+ * single marriage, the spouse's ancestors. Ours is one person's pedigree, so
+ * there the graph has no marriages to follow; parents are found through the
+ * child's own family instead.
+ */
+export function graphFor(kind: TreeChartKind, data: ModelData): FamilyGraph {
+  const graph = createModelGraph(data);
+  return kind === "ancestors" ? { ...graph, getPersonSpouseFamilies: () => [] } : graph;
+}
+
 const EMPTY_LAYOUT: ChartLayout = { positions: new Map(), size: [0, 0] };
 
-/** Each chart's svg needs a page-unique id: topola finds it by selector. */
+/** Each chart's help text needs a page-unique id, for `aria-describedby`. */
 let chartCount = 0;
 
 /**
@@ -161,7 +182,7 @@ let chartCount = 0;
  * holds the `<svg>` topola draws into. Topola sets that inner svg's size and
  * its own `<g>`'s translate, so the zoom can't live on either of those.
  *
- * Navigation built on the card positions the renderer reports: find
+ * Navigation built on the card positions (`cardPositions`): find
  * (`focusPerson`), the minimap, and arrow-key movement between cards — the
  * chart is focusable, and the selected person is announced.
  *
@@ -169,14 +190,14 @@ let chartCount = 0;
  */
 export function createTreeChart(host: HTMLElement, options: TreeChartOptions): TreeChart {
   const { chartKind, horizontal, labels } = options;
-  const svgId = `topola-chart-${++chartCount}`;
-  const helpId = `${svgId}-help`;
+  const helpId = `topola-chart-${++chartCount}-help`;
   let current: TreeChartData = {
     data: options.data,
     cards: options.cards,
     settings: options.settings,
     rootId: options.rootId,
     canAdd: options.canAdd,
+    ...(options.marriages ? { marriages: options.marriages } : {}),
   };
   let selectedId = options.selectedId;
 
@@ -216,7 +237,7 @@ export function createTreeChart(host: HTMLElement, options: TreeChartOptions): T
     .attr("height", PHOTO_CLIP.height)
     .attr("rx", CARD_RADIUS);
   const zoomLayer = outerSelection.append("g").attr("class", "zoom-layer");
-  const innerSelection = zoomLayer.append("svg").attr("id", svgId).attr("overflow", "visible");
+  const innerSelection = zoomLayer.append("svg").attr("overflow", "visible");
   element.append("p").attr("id", helpId).attr("class", "tree-sr-only").text(labels.keyboardHelp);
   const live = element.append("p").attr("class", "tree-sr-only").attr("aria-live", "polite");
   const minimap = createMinimap(element.node()!, (point) => centerAt(point, { motion: "instant" }));
@@ -230,39 +251,40 @@ export function createTreeChart(host: HTMLElement, options: TreeChartOptions): T
     current.settings.animateTransitions &&
     !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  let lastPositions = new Map<string, CardPosition>();
+  const nodePlugin = createCardNodePlugin({
+    cardFor: (id) => current.cards.get(id),
+    marriageLabel: (aId, bId) => current.marriages?.get(marriageKey(aId, bId)) ?? null,
+    settings: () => current.settings,
+    onSelect: options.onSelect,
+    onContextMenu: (id, clientX, clientY) => {
+      const box = outer.getBoundingClientRect();
+      options.onContextMenu?.(id, { x: clientX - box.left, y: clientY - box.top });
+    },
+    canAdd: () => current.canAdd && options.onAddMenu !== undefined,
+    onAddMenu: (id, clientX, clientY) => {
+      const box = outer.getBoundingClientRect();
+      options.onSelect(id);
+      options.onAddMenu?.(id, { x: clientX - box.left, y: clientY - box.top });
+    },
+    addLabel: (id) => labels.addRelative(current.cards.get(id)?.name ?? ""),
+  });
   const handle = createChart({
-    json: current.data,
-    chartType: {
-      relatives: RelativesChart,
-      ancestors: AncestorChart,
-      descendants: DescendantChart,
-    }[chartKind],
-    renderer: createCardRendererClass({
-      cardFor: (id) => current.cards.get(id),
-      marriageLabel: (aId, bId) => current.marriages?.get(marriageKey(aId, bId)) ?? null,
-      settings: () => current.settings,
-      onContextMenu: (id, clientX, clientY) => {
-        const box = outer.getBoundingClientRect();
-        options.onContextMenu?.(id, { x: clientX - box.left, y: clientY - box.top });
+    svg: innerSelection.node()!,
+    config: {
+      ...CHART_SHAPE[chartKind],
+      graph: graphFor(chartKind, current.data),
+      direction: horizontal ? "right" : "down",
+      nodePlugin,
+      animate,
+      // Topola writes these into a stylesheet of its own that beats
+      // tree-chart.css, so the lines' look has to be given here.
+      theme: {
+        fontFamily: "inherit",
+        linkColor: "var(--tree-line)",
+        linkStrokeWidth: 1.5,
+        additionalMarriageDash: "4 3",
       },
-      canAdd: () => current.canAdd && options.onAddMenu !== undefined,
-      onAddMenu: (id, clientX, clientY) => {
-        const box = outer.getBoundingClientRect();
-        options.onSelect(id);
-        options.onAddMenu?.(id, { x: clientX - box.left, y: clientY - box.top });
-      },
-      addLabel: (id) => labels.addRelative(current.cards.get(id)?.name ?? ""),
-      onPositions: (positions) => {
-        lastPositions = positions;
-      },
-    }),
-    svgSelector: `#${svgId}`,
-    horizontal,
-    animate,
-    updateSvgSize: true,
-    locale: options.locale,
-    indiCallback: ({ id }) => options.onSelect(id),
+    },
   });
 
   let chartLayout = EMPTY_LAYOUT;
@@ -383,29 +405,29 @@ export function createTreeChart(host: HTMLElement, options: TreeChartOptions): T
   // recreates boxes on every render.
   innerSelection.on("dblclick", (event: MouseEvent) => {
     const box = (event.target as Element).closest("g.indi");
-    const datum = box ? (select(box).datum() as { indi?: { id: string } }) : null;
-    if (datum?.indi) options.onCenter(datum.indi.id);
+    if (box) options.onCenter((select(box).datum() as CardDatum).id);
   });
 
   /** Marks the root and the selected card — after every render, and when the selection changes. */
   const highlight = () => {
     const root = current.rootId;
     innerSelection
-      .selectAll<SVGGElement, { indi: { id: string } }>("g.indi")
-      .classed("is-root", (box) => box.indi.id === root)
-      .classed("is-selected", (box) => box.indi.id === selectedId && box.indi.id !== root);
+      .selectAll<SVGGElement, CardDatum>("g.indi")
+      .classed("is-root", ({ id }) => id === root)
+      .classed("is-selected", ({ id }) => id === selectedId && id !== root);
     minimap.drawCards(chartLayout, root, selectedId);
   };
 
   /** Re-renders with the current data and root; returns the new layout. */
   const render = (): ChartLayout => {
-    const info = handle.render({ startIndi: current.rootId });
-    const [originX, originY] = info.origin;
-    const positions = new Map<string, CardPosition>();
-    for (const [id, position] of lastPositions) {
-      positions.set(id, { x: position.x + originX, y: position.y + originY });
-    }
-    chartLayout = { positions, size: info.size };
+    // Naming the plug-in makes topola redraw every card, not only those that
+    // moved: cheap at tree sizes, and a card's content (a name just edited, a
+    // photo just set) is always current. Only a disposed chart returns nothing.
+    const { layout } = handle.patchConfig(
+      { graph: graphFor(chartKind, current.data), nodePlugin },
+      { startIndi: current.rootId },
+    )!;
+    chartLayout = { positions: cardPositions(layout), size: layout.size };
     highlight();
     minimap.drawView(view, canvasSize, current.settings);
     return chartLayout;
@@ -503,7 +525,6 @@ export function createTreeChart(host: HTMLElement, options: TreeChartOptions): T
   return {
     update: (next) => {
       current = next;
-      handle.setData(next.data);
       const before = chartLayout;
       const rendered = render();
       if (drawnRoot !== next.rootId) {
@@ -545,6 +566,7 @@ export function createTreeChart(host: HTMLElement, options: TreeChartOptions): T
       outerSelection.on(".zoom", null);
       innerSelection.on("dblclick", null);
       element.on("keydown", null);
+      handle.dispose();
       element.remove();
     },
   };

@@ -21,15 +21,14 @@
   );
   background-size: 22px 22px;
 }
-.topola-chart .link,
+/* Topola styles the other lines (`.link`) itself, from the theme chart.ts
+   gives it — keep the two the same. */
 .topola-chart .marriage {
-  fill: none;
   stroke: var(--tree-line);
   stroke-width: 1.5px;
-  stroke-linejoin: round;
 }
-.topola-chart .additional-marriage {
-  stroke-dasharray: 4 3;
+.topola-chart .link {
+  stroke-linejoin: round;
 }
 .topola-chart g.indi {
   cursor: pointer;

@@ -245,12 +245,12 @@ _Seeing patterns_
   generation. On the tree, someone drawn twice (topola draws them once per
   path) gets a small "appears 2×" marker, and clicking it pans to the other
   copy. Topola gives repeat copies distinct node ids (`id:1`, `id:2`) but the
-  same `indi.id`, so count `g.indi` per person id after render.
+  same `indiId`/`spouseId`, so count `g.indi` per person id after render.
 - 💡 **Path between two people.** Pick two people (e.g. shift-click) and the
   chart highlights the cards and lines connecting them. Find the path in
   `merged` (breadth-first over parent and spouse edges), then add a class to
-  those `g.indi` and to the `path.link` elements between them (topola's link
-  ids are `parentNodeId:childNodeId`).
+  those `g.indi`, and to the lines between them with a topola `StyleScheme`
+  (`classifyLink` gets each link's `fromNodeId`/`toNodeId`).
 
 ## Overview (the landing page)
 

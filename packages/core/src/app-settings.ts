@@ -21,8 +21,8 @@ import { recordTypeSchema } from "./records.js";
 /**
  * The tree page's charts and directions. Plain enums rather than
  * configurable options (see "Configurable dropdown options" in
- * TECH_STACK.md): the code branches on each exact value — each maps to a
- * topola chart class — so the set can't be edited at runtime.
+ * TECH_STACK.md): the code branches on each exact value — see
+ * `CHART_SHAPE` in packages/tree-chart — so the set can't be edited at runtime.
  */
 // Hourglass (topola's ancestors-plus-descendants chart) was offered until
 // October 2026 and dropped in favour of Relatives, which shows the same and

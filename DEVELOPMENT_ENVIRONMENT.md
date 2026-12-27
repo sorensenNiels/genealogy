@@ -33,7 +33,7 @@ user/password/database all set to `genealogy`.
 | Piece                           | Version                                                      | Notes                                                                                           |
 | ------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
 | Base image                      | `mcr.microsoft.com/devcontainers/typescript-node:24-trixie`  | Node 24 LTS                                                                                     |
-| pnpm                            | 12.5.1                                                       | installed globally, pinned by `packageManager`                                                  |
+| pnpm                            | 12.31.0                                                      | installed globally, pinned by `packageManager`                                                  |
 | Turborepo                       | 2.11.2                                                       | also available per-project via pnpm                                                             |
 | PostgreSQL                      | 18                                                           | Apache AGE 1.8.0 and PostGIS 3                                                                  |
 | Apache AGE                      | 1.8.0                                                        | graph extension, compiled into the image above                                                  |
