@@ -119,7 +119,8 @@ function orNull(value: string): string | null {
  * death — in one card. Opens as a read view (`DetailsReadView`); editors get
  * an Edit button that swaps in the form, and back after Save or Cancel. The
  * Settings page can make it open straight in the form instead
- * (`openInEditMode`); Viewers only ever get the read view.
+ * (`openInEditMode`), as does `startInEdit` for a person just created;
+ * Viewers only ever get the read view.
  */
 export function PersonDetailsCard({
   person,
@@ -129,6 +130,8 @@ export function PersonDetailsCard({
   childCount,
   options,
   onChanged,
+  startInEdit,
+  onEditDone,
 }: {
   person: PersonRow;
   names: NameVariantRow[];
@@ -138,13 +141,16 @@ export function PersonDetailsCard({
   childCount: number;
   options: ConfigurableOptionRow[];
   onChanged: () => Promise<void>;
+  startInEdit: boolean;
+  /** Called when Save or Cancel goes back to the read view. */
+  onEditDone: () => void;
 }) {
   const { canEdit } = usePermissions();
   const settings = usePersonSettings();
   // null until the user chooses: follows the setting, which may load after
   // the first render.
   const [editing, setEditing] = useState<boolean | null>(null);
-  const isEditing = canEdit && (editing ?? settings.openInEditMode);
+  const isEditing = canEdit && (editing ?? (startInEdit || settings.openInEditMode));
 
   if (isEditing) {
     return (
@@ -155,7 +161,14 @@ export function PersonDetailsCard({
         presumeDeceasedAfterYears={settings.presumeDeceasedAfterYears}
         onChanged={onChanged}
         // With the read view as the default, Save/Cancel go back to it.
-        {...(settings.openInEditMode ? {} : { onDone: () => setEditing(false) })}
+        {...(settings.openInEditMode
+          ? {}
+          : {
+              onDone: () => {
+                setEditing(false);
+                onEditDone();
+              },
+            })}
       />
     );
   }

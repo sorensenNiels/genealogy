@@ -28,6 +28,8 @@ ships, add it under today's date and update docs/FEATURES.md in the same change.
 
 ### Changed
 
+- Creating a new person, from the People list or with "Create new person" in
+  the tree, opens their page with Personal details ready to edit.
 - The login page shows only the sign-in card, without the navigation bar, and
   has light/dark and language switches. The invitation page has the language
   switch too. The language is remembered on the device until you sign in;

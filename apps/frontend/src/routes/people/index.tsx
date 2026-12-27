@@ -384,15 +384,18 @@ function People() {
   const options = useConfigurableOptions();
 
   // Creates a blank record (every field on CreatePerson defaults) and drops
-  // straight onto its own page — the same always-editable "person ui" used
-  // for editing anyone else — to fill in, rather than asking for a name up
-  // front in the list toolbar.
+  // straight onto its own page, with Personal details open for editing, to
+  // fill in, rather than asking for a name up front in the list toolbar.
   const { canEdit } = usePermissions();
   const createPersonMutation = useMutation({
     mutationFn: createPerson,
     onSuccess: async (person) => {
       await queryClient.invalidateQueries({ queryKey: ["person", "list"] });
-      await navigate({ to: "/people/$personId", params: { personId: person.id } });
+      await navigate({
+        to: "/people/$personId",
+        params: { personId: person.id },
+        search: { edit: true },
+      });
     },
   });
 

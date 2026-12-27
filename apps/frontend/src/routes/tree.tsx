@@ -1117,8 +1117,8 @@ function FriendRow({
  * Search for an existing person to link, or create a blank one on the spot —
  * mirroring the person page's own "add relative" dialogs, but deliberately
  * without their full create-with-details form: a blank record plus a link is
- * enough from the tree canvas, and "View full profile" in the panel is one
- * click away to fill in a name afterward. Full parentage-type choice (step/
+ * enough from the tree canvas, and creating one goes on to their page with
+ * Personal details open to fill in. Full parentage-type choice (step/
  * adopted/etc.) also stays on the person page — this only ever links "birth".
  *
  * A sibling has no edge of its own: it's linked as a birth child of every
@@ -1176,6 +1176,7 @@ function AddRelativeDialog({
 }: AddRelativeProps & { isOpen: boolean; onOpenChange: (isOpen: boolean) => void }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const { canEdit } = usePermissions();
   const linkParentMutation = useMutation({ mutationFn: linkParent });
   const close = (next: boolean) => {
@@ -1242,6 +1243,13 @@ function AddRelativeDialog({
     const created = await createPersonMutation.mutateAsync({ data: { gender: presetGender } });
     // Only editors can create people, and editors see everyone unredacted.
     await link({ ...created, redacted: false });
+    // Leaving the page drops the locally added card, so the cached tree has to reload on return.
+    await queryClient.invalidateQueries({ queryKey: ["person", "tree"], refetchType: "none" });
+    await navigate({
+      to: "/people/$personId",
+      params: { personId: created.id },
+      search: { edit: true },
+    });
   };
 
   if (!canEdit) return null;

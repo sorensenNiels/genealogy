@@ -36,6 +36,9 @@ import { RecordsCard } from "./-records-card";
 import { ResearchNotesSection } from "./-research-notes-section";
 
 export const Route = createFileRoute("/people/$personId")({
+  // `?edit=true` opens Personal details in its form: set when a blank person was just created.
+  validateSearch: (search: Record<string, unknown>): { edit?: boolean } =>
+    search.edit === true ? { edit: true } : {},
   // Prefetch what the page reads into the shared query cache, so it renders
   // with its data instead of a loading state — and with preload-on-intent
   // (router.tsx), usually before the link is even clicked. `prefetchQuery`,
@@ -60,6 +63,7 @@ function PersonDetailRoute() {
   const { t } = useTranslation();
   const { formatFullName } = usePersonName();
   const { personId } = Route.useParams();
+  const { edit = false } = Route.useSearch();
   const queryClient = useQueryClient();
   const { canEdit, isAdmin } = usePermissions();
   const personSettings = usePersonSettings();
@@ -89,6 +93,7 @@ function PersonDetailRoute() {
       queryClient.invalidateQueries({ queryKey: ["person", "byId", personId] }),
       queryClient.invalidateQueries({ queryKey: ["person", "relatives", personId] }),
       queryClient.invalidateQueries({ queryKey: ["person", "list"] }),
+      queryClient.invalidateQueries({ queryKey: ["person", "tree"] }),
       queryClient.invalidateQueries({ queryKey: ["person", "listTitlePrefixes"] }),
       queryClient.invalidateQueries({ queryKey: ["person", "listSuffixes"] }),
       queryClient.invalidateQueries({ queryKey: ["person", "listNames", personId] }),
@@ -150,6 +155,17 @@ function PersonDetailRoute() {
         childCount={children.length}
         options={options.data ?? []}
         onChanged={refresh}
+        startInEdit={edit}
+        // Drop `?edit` once done, so Back or a reload doesn't reopen the form.
+        onEditDone={() => {
+          if (!edit) return;
+          void navigate({
+            to: "/people/$personId",
+            params: { personId },
+            replace: true,
+            resetScroll: false,
+          });
+        }}
       />
     ),
     photos: <PersonPhotosCard personId={personId} />,
