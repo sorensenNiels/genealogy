@@ -7,12 +7,12 @@ import {
   updateProfileSchema,
 } from "@genealogy/core";
 import { createServerFn } from "@tanstack/react-start";
-import { setCookie } from "@tanstack/react-start/server";
+import { getCookie, setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 import { trpcProxy } from "../trpc-proxy-client";
 
-/** The cookie name `trpc-error-translation-link.ts` reads per-call — kept a fast, request-local mirror of the account's own `language` field, never the source of truth itself. */
+/** The cookie name `trpc-error-translation-link.ts` reads per-call — a fast, request-local mirror of the account's own `language` field, and the only record of the choice while signed out. */
 export const LANGUAGE_COOKIE = "lang";
 
 export const getMyProfile = createServerFn({ method: "GET" }).handler(() =>
@@ -35,10 +35,25 @@ export const getTwoFactorStatus = createServerFn({ method: "GET" }).handler(() =
  */
 export const getMyLanguage = createServerFn({ method: "GET" }).handler(async () => {
   const profile = await trpcProxy.profile.myProfile.query();
-  const language = toLanguage(profile.language);
+  // An account that never chose keeps what was picked on the login page.
+  const language = toLanguage(profile.language ?? getCookie(LANGUAGE_COOKIE));
   setCookie(LANGUAGE_COOKIE, language, { path: "/", maxAge: 60 * 60 * 24 * 365 });
   return language;
 });
+
+/** The language of the login and invitation pages, where there's no account to ask. */
+export const getSignedOutLanguage = createServerFn({ method: "GET" }).handler(() =>
+  toLanguage(getCookie(LANGUAGE_COOKIE)),
+);
+
+export const setSignedOutLanguage = createServerFn({ method: "POST" })
+  .validator(updateProfileSchema.pick({ language: true }).required())
+  .handler(({ data }) => {
+    setCookie(LANGUAGE_COOKIE, toLanguage(data.language), {
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+    });
+  });
 
 export const getLastTreeView = createServerFn({ method: "GET" }).handler(() =>
   trpcProxy.profile.lastTreeView.query(),

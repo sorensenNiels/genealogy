@@ -70,7 +70,7 @@ What the genealogy app can do today (✅). When each feature shipped is in [CHAN
 
 ## Sharing & collaboration
 
-- ✅ Sign-in by email/password or Google; joining is by invitation only (the very first account on a new install becomes admin).
+- ✅ Sign-in by email/password or Google; joining is by invitation only (the very first account on a new install becomes admin). The login page shows only the sign-in card, with light/dark and language switches in the corner.
 - ✅ Two-step verification (opt-in, Profile → Security): a 6-digit code by email, an authenticator app (QR code setup, with one-time backup codes), or both. When it's on, email/password sign-in asks for a code. You can switch to an emailed code or a backup code there, and choose "don't ask again on this device for 30 days". Turning it off needs your password. Admins always have emailed codes: they're switched on at an admin's first password sign-in and can't be turned off. Google sign-in relies on Google's own 2-Step Verification.
 - ✅ Members & roles: Admin (members, Settings, Tools, merge/delete), Editor (edits the tree and photos), Viewer (read-only). A Members page to change roles, remove members, and manage invitations.
 - ✅ Profile page: display name, phone number, password, two-step verification, light/dark/system mode, theme, and the person in the tree who is you (used by the Overview, "My ancestors" and the Featured ancestor).
@@ -99,7 +99,7 @@ An admin utility page (`/tools`).
 
 ## Internationalization
 
-- ✅ English/Danish language switching (the language menu in the header, left of the user menu), saved to the account and mirrored to a cookie for fast/SSR reads. Covers full scope, not just UI strings:
+- ✅ English/Danish language switching (the language menu in the header, left of the user menu), saved to the account and mirrored to a cookie for fast/SSR reads. The login and invitation pages have it too, remembered on the device; once signed in, the account's own language applies. Covers full scope, not just UI strings:
   - Every user-facing string across `apps/frontend/src/routes/` (all person, photos, tree, tools, settings, profile pages) via `i18next`/`react-i18next` — a fresh instance per SSR request, avoiding the cross-request-leak class of bug documented in `trpc-proxy-client.ts`.
   - Backend error messages translated centrally in the frontend layer, via one custom tRPC link (`apps/frontend/src/server/trpc-error-translation-link.ts`) rather than touching any of the ~40 server function files — the NestJS backend stays English-only by design.
   - Danish free-text date entry ("ca. 1854", "før 1920", "mellem 1900 og 1905") — real parser support in `packages/core/src/historical-date.ts`, with its own Danish quality-word/month-name tables, not just translated labels.

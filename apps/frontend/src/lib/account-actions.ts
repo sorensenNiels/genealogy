@@ -1,9 +1,9 @@
 import { useMutation } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouteContext, useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { toSupportedLanguage, type SupportedLanguage } from "../i18n/create-i18n-instance";
-import { updateProfile } from "../server/functions/profile.functions";
+import { setSignedOutLanguage, updateProfile } from "../server/functions/profile.functions";
 import { authClient } from "./auth-client";
 
 /**
@@ -19,6 +19,7 @@ export const LANGUAGE_NAMES: Record<SupportedLanguage, string> = { en: "English"
  * `changeLanguage` re-renders every `useTranslation()` consumer at once, and
  * `updateProfile` persists the choice to the account (and refreshes the
  * `lang` cookie the backend-error-translation link reads) in the background.
+ * Signed out, there's no account to save to, so only the cookie is set.
  * `i18n.language` is the single source of truth — the root `beforeLoad`
  * already seeded it from the account.
  */
@@ -27,14 +28,23 @@ export function useLanguageSwitch(): {
   switchTo: (language: SupportedLanguage) => void;
 } {
   const { i18n } = useTranslation();
+  const router = useRouter();
+  const { userName } = useRouteContext({ from: "__root__" });
   const updateProfileMutation = useMutation({ mutationFn: updateProfile });
+  const signedOutMutation = useMutation({
+    mutationFn: setSignedOutLanguage,
+    // Re-reads the root context's language, so signing in to an account with
+    // another language is seen as a change (see RootComponent).
+    onSuccess: () => router.invalidate(),
+  });
   const current = toSupportedLanguage(i18n.language);
   return {
     current,
     switchTo: (language) => {
       if (language === current) return;
       void i18n.changeLanguage(language);
-      updateProfileMutation.mutate({ data: { language } });
+      if (userName === null) signedOutMutation.mutate({ data: { language } });
+      else updateProfileMutation.mutate({ data: { language } });
     },
   };
 }

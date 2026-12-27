@@ -4,6 +4,7 @@ import {
   HistoricalDateInputLabelsProvider,
   type HistoricalDateInputLabels,
 } from "@genealogy/ui/components/historical-date-input";
+import { ThemeToggle } from "@genealogy/ui/components/theme-toggle";
 import { LocaleProvider, type UiLabels } from "@genealogy/ui/lib/locale";
 import { cn } from "@genealogy/ui/lib/utils";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
@@ -31,9 +32,9 @@ import { I18nextProvider, useTranslation } from "react-i18next";
 import { createI18nInstance, type SupportedLanguage } from "../i18n/create-i18n-instance";
 import { roleOf } from "../lib/permissions";
 import { activeThemeQuery, personSettingsQuery } from "../lib/queries";
-import { getMyLanguage } from "../server/functions/profile.functions";
+import { getMyLanguage, getSignedOutLanguage } from "../server/functions/profile.functions";
 import { getSession } from "../server/functions/session.functions";
-import { AppHeader } from "./-app-header";
+import { AppHeader, LanguageMenu } from "./-app-header";
 
 import appCss from "../styles.css?url";
 
@@ -65,7 +66,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     // The login page and an invitation link are the only pages a visitor
     // without an account can reach.
     if (location.pathname === "/login" || location.pathname.startsWith("/invite/")) {
-      return { language: "en", role: "viewer", userName: null };
+      return { language: await getSignedOutLanguage(), role: "viewer", userName: null };
     }
     const session = await getSession();
     if (!session) {
@@ -110,6 +111,11 @@ function RootComponent() {
   // `create-i18n-instance.ts` for why it's one instance per page load
   // rather than one shared module-level singleton.
   const [i18nInstance] = useState(() => createI18nInstance(language));
+  // Signing in can bring another language than the login page was in: the
+  // account's own choice wins, without waiting for a reload.
+  useEffect(() => {
+    void i18nInstance.changeLanguage(language);
+  }, [i18nInstance, language]);
 
   return (
     <I18nextProvider i18n={i18nInstance}>
@@ -333,8 +339,9 @@ function RootLayout() {
   });
   const isFullWidth = isFullWidthPath(pathname);
   const isNoScroll = isNoScrollPath(pathname);
+  const isLogin = pathname === "/login";
   const headerRef = useRef<HTMLElement>(null);
-  useHeaderHeightVariable(headerRef);
+  useHeaderHeightVariable(headerRef, !isLogin);
   const mainRef = useRef<HTMLElement>(null);
   usePageEnterAnimation(mainRef, pathname);
 
@@ -345,16 +352,26 @@ function RootLayout() {
       className={cn(
         "text-foreground",
         isNoScroll ? "flex h-screen flex-col overflow-hidden" : "min-h-screen",
+        isLogin && "flex flex-col",
       )}
     >
-      {/* Sticky, so the navigation stays in reach on a long page; z-40 keeps
-          it over page content but under dialogs and popovers (z-50). */}
-      <AppHeader ref={headerRef} />
+      {/* The login page has nothing to navigate to: just the two switches. */}
+      {isLogin ? (
+        <div className="flex justify-end gap-1 px-3 pt-3 md:px-6">
+          <ThemeToggle />
+          <LanguageMenu />
+        </div>
+      ) : (
+        // Sticky, so the navigation stays in reach on a long page; z-40 keeps
+        // it over page content but under dialogs and popovers (z-50).
+        <AppHeader ref={headerRef} />
+      )}
       <main
         ref={mainRef}
         className={cn(
           "mx-auto px-6 py-8",
-          isFullWidth ? "w-full" : "max-w-5xl",
+          isFullWidth || isLogin ? "w-full" : "max-w-5xl",
+          isLogin && "flex flex-1 flex-col justify-center",
           isNoScroll && "flex-1 overflow-hidden",
         )}
       >
@@ -400,11 +417,12 @@ function usePageEnterAnimation(ref: RefObject<HTMLElement | null>, pathname: str
  * `scroll-padding-top` in styles.css: without it an anchor jump or a
  * focused field scrolled into view lands behind the header. Measured in
  * an effect — client-only, so SSR just has no padding until it runs.
+ * `shown` re-runs it when signing in brings the header onto the page.
  */
-function useHeaderHeightVariable(ref: RefObject<HTMLElement | null>) {
+function useHeaderHeightVariable(ref: RefObject<HTMLElement | null>, shown: boolean) {
   useEffect(() => {
     const header = ref.current;
-    if (!header) return;
+    if (!shown || !header) return;
     const root = document.documentElement;
     const update = () => root.style.setProperty("--app-header-height", `${header.offsetHeight}px`);
     update();
@@ -414,5 +432,5 @@ function useHeaderHeightVariable(ref: RefObject<HTMLElement | null>) {
       observer.disconnect();
       root.style.removeProperty("--app-header-height");
     };
-  }, [ref]);
+  }, [ref, shown]);
 }

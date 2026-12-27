@@ -443,15 +443,10 @@ function SignInLink() {
   );
 }
 
-/** The UI language, saved to the account — hidden when signed out, like `UserMenu`. */
-function LanguageMenu() {
+/** The UI language — saved to the account, or to a cookie when signed out. */
+export function LanguageMenu() {
   const { t } = useTranslation();
-  const { data: session, isPending } = useSession();
   const language = useLanguageSwitch();
-
-  if (isPending || !session) {
-    return null;
-  }
 
   return (
     <DropdownMenu

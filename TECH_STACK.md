@@ -1798,7 +1798,9 @@ is translated _in the frontend layer_.
   on every `getMyLanguage()`/`updateProfile()` call — this exists purely so
   the error-translation link (a standalone module with no route context) can
   read the current language without a recursive DB round-trip on every failed
-  request.
+  request. Signed out (login, invitations) the cookie is the only record of
+  the choice. On sign-in the account's language wins; an account that never
+  chose one keeps the cookie's.
 - **`apps/frontend/src/routes/__root.tsx`'s `beforeLoad` resolves the language
   before the first render**, merging it into `RouterContext`, so the very
   first server-rendered HTML byte is already in the right language — no

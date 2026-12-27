@@ -26,6 +26,13 @@ ships, add it under today's date and update docs/FEATURES.md in the same change.
   and a Friends list in the tree's side panel with a button that opens each
   friend's own family tree.
 
+### Changed
+
+- The login page shows only the sign-in card, without the navigation bar, and
+  has light/dark and language switches. The invitation page has the language
+  switch too. The language is remembered on the device until you sign in;
+  then the account's own language applies at once.
+
 ### Fixed
 
 - Restoring a backup works again: it had failed every time since map places

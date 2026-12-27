@@ -84,7 +84,7 @@ function Login() {
 
   if (challenge) {
     return (
-      <div className="mx-auto max-w-sm">
+      <div className="mx-auto w-full max-w-sm">
         <SectionCard
           title={t("twoFactor.title")}
           description={t("twoFactor.description")}
@@ -106,7 +106,7 @@ function Login() {
   }
 
   return (
-    <div className="mx-auto max-w-sm">
+    <div className="mx-auto w-full max-w-sm">
       <SectionCard
         title={mode === "sign-in" ? t("login.signIn") : t("login.createAccount")}
         description={mode === "sign-in" ? t("login.welcomeBack") : t("login.startRecording")}
