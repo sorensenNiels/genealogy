@@ -18,7 +18,7 @@ each piece was added (September–October 2026).
 | API contract                    | tRPC + superjson + Zod                 | 11.37.2 / 2.2.7 / 4.6.7    |
 | Relational ORM                  | Drizzle ORM + drizzle-kit              | 0.45.4 / 0.31.11           |
 | Database                        | PostgreSQL + Apache AGE + PostGIS      | 18 / 1.8.0 / 3.6           |
-| Background jobs                 | BullMQ on Valkey (Redis-compatible)    | 6.9.2 / 9                  |
+| Background jobs                 | BullMQ on Valkey (Redis-compatible)    | 6.9.3 / 9                  |
 | Frontend                        | React + TanStack Start (Vite)          | 19.3.1 / 1.170 / 8.4.6     |
 | Routing / data / tables / forms | TanStack Router, Query, Table, Form    | 1.172 / 5.108 / 9.3 / 1.33 |
 | Components                      | shadcn/ui (React Aria) on Tailwind     | new-york, slate / 4.3.5    |

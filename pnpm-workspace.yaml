@@ -191,7 +191,7 @@ catalog:
   # --- queues & mail (see "Long-running work: BullMQ + a shared Redis" in TECH_STACK.md) ---
   # ioredis pinned to a major satisfying bullmq's own peer range (>=5.0.0);
   # not bumped independently of a bullmq bump.
-  bullmq: 6.9.2
+  bullmq: 6.9.3
   "@nestjs/bullmq": 12.1.0
   ioredis: 6.2.0
   # Both ship their own TypeScript types — no @types/* package for either.
