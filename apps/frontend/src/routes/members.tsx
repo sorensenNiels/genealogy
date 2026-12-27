@@ -1,4 +1,4 @@
-import { isAdmin, memberRoleSchema, type MemberRole } from "@genealogy/core";
+import { isAdmin, localeTag, memberRoleSchema, type MemberRole } from "@genealogy/core";
 import { Badge } from "@genealogy/ui/components/badge";
 import { Button } from "@genealogy/ui/components/button";
 import { CopyableText } from "@genealogy/ui/components/copyable-text";
@@ -182,7 +182,7 @@ function InvitationsCard() {
   } | null>(null);
   const resendMutation = useMutation({ mutationFn: resendInvitation });
   const revokeMutation = useMutation({ mutationFn: revokeInvitation, onSuccess: refresh });
-  const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" });
+  const dateFormat = new Intl.DateTimeFormat(localeTag(i18n.language), { dateStyle: "medium" });
   // Accepted ones are visible as members already; revoked ones are noise.
   const shown = (invitations.data ?? []).filter(
     (row) => row.status === "pending" || row.status === "expired",

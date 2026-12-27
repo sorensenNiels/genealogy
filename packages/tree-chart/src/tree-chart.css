@@ -115,7 +115,14 @@
   stroke: var(--card);
   stroke-width: 2px;
 }
+/* Neutral rather than gender-coloured: it says "has friends", not who they are. */
+.topola-chart .card-friends circle {
+  fill: var(--primary);
+  stroke: var(--card);
+  stroke-width: 2px;
+}
 /* Stroke width is in the icon's own 24-unit space (scaled down ~2x). */
+.topola-chart .card-friends-icon path,
 .topola-chart .card-gender-icon path {
   fill: none;
   stroke: white;

@@ -192,13 +192,18 @@ export class GedcomImportService {
         topic: configurableOptions.topic,
         key: configurableOptions.key,
         label: configurableOptions.label,
+        labelDa: configurableOptions.labelDa,
       })
       .from(configurableOptions)
       .orderBy(asc(configurableOptions.sortOrder));
     const vocabulary: Partial<Record<ConfigurableTopic, { key: string; label: string }[]>> = {};
     for (const row of rows) {
       const topic = row.topic as ConfigurableTopic;
-      (vocabulary[topic] ??= []).push({ key: row.key, label: row.label });
+      const options = (vocabulary[topic] ??= []);
+      options.push({ key: row.key, label: row.label });
+      // A Danish file's "Fadder" or "Dåb" finds its option by the Danish
+      // label too — the key is the same, so a second entry is all it takes.
+      if (row.labelDa) options.push({ key: row.key, label: row.labelDa });
     }
     return vocabulary;
   }

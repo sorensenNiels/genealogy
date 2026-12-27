@@ -16,7 +16,7 @@ export const albumCategoryNameSchema = z.string().trim().min(1).max(60);
 
 export const albumCategoryColorSchema = z
   .string()
-  .regex(/^#[0-9a-f]{6}$/i, "Expected a 6-digit hex color");
+  .regex(/^#[0-9a-f]{6}$/i, "Expected a 6-digit hex colour");
 
 export const createAlbumCategorySchema = z.object({
   name: albumCategoryNameSchema,

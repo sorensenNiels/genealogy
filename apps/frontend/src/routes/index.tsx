@@ -1,4 +1,5 @@
 import {
+  localeTag,
   overviewCardSchema,
   parseOverviewPreferences,
   visibleOverviewCards,
@@ -75,7 +76,7 @@ export const Route = createFileRoute("/")({
 
 /**
  * The landing page: the cards Settings → Overview shows, in its order, minus
- * any the member has hidden for themselves from "Customize" and any their
+ * any the member has hidden for themselves from "Customise" and any their
  * role isn't for (`OVERVIEW_CARD_ROLE`: research for editors, upkeep for
  * admins). The cards are independent — each fetches its own data — so
  * order and visibility are just which ones render. "Arrange" lets the
@@ -108,7 +109,7 @@ function Overview() {
   const site = settings.data ?? { cardOrder: [], hiddenCards: [] };
   const own = { hiddenCards: memberHidden, ...(memberOrder ? { cardOrder: memberOrder } : {}) };
   const cards = visibleOverviewCards(site, own, role);
-  // What the site offers before this member hides any: what "Customize" lists.
+  // What the site offers before this member hides any: what "Customise" lists.
   const offered = visibleOverviewCards(site, { ...own, hiddenCards: [] }, role);
   // A stable array for the drag grid, which resyncs whenever its items change.
   const cardKey = cards.join(",");
@@ -206,7 +207,7 @@ function OverviewHero() {
   const { userName } = useRouteContext({ from: "__root__" });
   const glance = useQuery(familyAtAGlanceQuery());
   const firstName = userName?.trim().split(/\s+/)[0];
-  const number = new Intl.NumberFormat(i18n.language);
+  const number = new Intl.NumberFormat(localeTag(i18n.language));
   const data = glance.data;
 
   const tiles = data

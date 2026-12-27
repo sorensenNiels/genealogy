@@ -1,4 +1,4 @@
-import type { Language } from "@genealogy/core";
+import { toLanguage, type Language } from "@genealogy/core";
 import { createInstance, type i18n as I18nInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
 
@@ -10,7 +10,7 @@ export type SupportedLanguage = Language;
 
 /** `i18n.language` is plain `string` as far as i18next's own types know — narrows it to the app's actual two supported languages, falling back to English for anything else (a stale/unset cookie, a browser default i18next fell back to). */
 export function toSupportedLanguage(language: string): SupportedLanguage {
-  return language === "da" ? "da" : "en";
+  return toLanguage(language);
 }
 
 /**

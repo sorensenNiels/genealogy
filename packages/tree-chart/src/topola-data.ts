@@ -225,6 +225,13 @@ export interface TreeCard {
   /** Their parents / children haven't been fetched yet, and the chart would show them — the card menu's "Load ancestors/descendants". */
   canLoadParents: boolean;
   canLoadChildren: boolean;
+  /**
+   * They have friends recorded (a `friend` association) — drawn as a small
+   * badge on the photo, with this as its tooltip. Null for no badge. A
+   * friend's family is joined to the tree only by that link, which the
+   * chart doesn't follow; the badge says there's more to find from here.
+   */
+  friendsLabel: string | null;
 }
 
 export interface TreeCardOptions {
@@ -238,6 +245,8 @@ export interface TreeCardOptions {
   isDirectLine: boolean;
   canLoadParents: boolean;
   canLoadChildren: boolean;
+  /** See `TreeCard.friendsLabel`; leave out for no badge (the static site has no friends data). */
+  friendsLabel?: string | null;
 }
 
 /** At most this many lines fit under the name on a card. */
@@ -282,6 +291,7 @@ export function treeCard(person: TopolaSourcePerson, options: TreeCardOptions): 
     isDirectLine: options.isDirectLine,
     canLoadParents: options.canLoadParents,
     canLoadChildren: options.canLoadChildren,
+    friendsLabel: options.friendsLabel ?? null,
   };
 }
 

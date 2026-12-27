@@ -104,6 +104,6 @@ describe("themeToCss", () => {
 
   it("refuses a theme with an unsafe value, rather than writing it out", () => {
     const tampered = { ...nova, light: { ...nova.light, primary: "red;}body{display:none" } };
-    expect(() => themeToCss(tampered)).toThrow("Not a CSS color");
+    expect(() => themeToCss(tampered)).toThrow("Not a CSS colour");
   });
 });

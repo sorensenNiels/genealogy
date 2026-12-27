@@ -17,6 +17,14 @@ export const associationRoleSchema = z.string().trim().min(1);
 export type AssociationRole = z.infer<typeof associationRoleSchema>;
 
 /**
+ * The `association_role` key for a friend — seeded as protected, because the
+ * tree chart's friends badge and side panel look for it. A friend's family is
+ * recorded as an ordinary family of its own, joined to the tree only by this
+ * link.
+ */
+export const FRIEND_ROLE = "friend";
+
+/**
  * Someone named in a role on this person's record — a godparent at their
  * baptism, a witness at their marriage, the informant on their death record
  * (GEDCOM's `ASSO`). Tied to one of the person's events when the record says

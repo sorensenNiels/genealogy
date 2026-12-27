@@ -1,5 +1,10 @@
 /// <reference types="vite/client" />
-import { themeToCss, type MemberRole } from "@genealogy/core";
+import { localeTag, themeToCss, type MemberRole } from "@genealogy/core";
+import {
+  HistoricalDateInputLabelsProvider,
+  type HistoricalDateInputLabels,
+} from "@genealogy/ui/components/historical-date-input";
+import { LocaleProvider, type UiLabels } from "@genealogy/ui/lib/locale";
 import { cn } from "@genealogy/ui/lib/utils";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import {
@@ -11,8 +16,17 @@ import {
   redirect,
   useRouterState,
 } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { I18nextProvider } from "react-i18next";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { I18nextProvider, useTranslation } from "react-i18next";
 
 import { createI18nInstance, type SupportedLanguage } from "../i18n/create-i18n-instance";
 import { roleOf } from "../lib/permissions";
@@ -100,9 +114,86 @@ function RootComponent() {
   return (
     <I18nextProvider i18n={i18nInstance}>
       <RootDocument language={language}>
-        <RootLayout />
+        <AppLocale>
+          <RootLayout />
+        </AppLocale>
       </RootDocument>
     </I18nextProvider>
+  );
+}
+
+/**
+ * Makes the shared `@genealogy/ui` components follow the language chosen in
+ * the app, never the browser's: react-aria's locale (the date picker's month
+ * and weekday names), `HistoricalDateInput`'s own text (the Exact/About/
+ * Before/After/Between dropdown and friends) and every other label the
+ * package writes itself (`UiLabels`) — that package has no i18n, so it's
+ * handed in here once. Reads `i18n.language`
+ * rather than the route context's initial language so a switch in the
+ * language menu applies at once.
+ */
+function AppLocale({ children }: { children: ReactNode }) {
+  const { t, i18n } = useTranslation();
+  const labels = useMemo<HistoricalDateInputLabels>(
+    () => ({
+      qualities: {
+        exact: t("common.dateInput.exact"),
+        about: t("common.dateInput.about"),
+        before: t("common.dateInput.before"),
+        after: t("common.dateInput.after"),
+        between: t("common.dateInput.between"),
+      },
+      qualityAriaLabel: t("common.dateInput.quality"),
+      and: t("common.dateInput.and"),
+      startPlaceholder: t("common.dateInput.start"),
+      endPlaceholder: t("common.dateInput.end"),
+      endAriaLabel: t("common.dateInput.endAriaLabel"),
+      pickDate: t("common.dateInput.pickDate"),
+      pickEndDate: t("common.dateInput.pickEndDate"),
+    }),
+    [t],
+  );
+  const uiLabels = useMemo<UiLabels>(
+    () => ({
+      close: t("common.close"),
+      cancel: t("common.cancel"),
+      confirm: t("common.ui.confirm"),
+      back: t("common.ui.back"),
+      saving: t("common.ui.saving"),
+      usePhoto: t("common.ui.usePhoto"),
+      copy: t("common.ui.copy"),
+      copied: t("common.ui.copied"),
+      clear: t("common.clear"),
+      zoom: t("common.ui.zoom"),
+      choosePhoto: t("common.ui.choosePhoto"),
+      previousPhoto: t("common.ui.previousPhoto"),
+      nextPhoto: t("common.ui.nextPhoto"),
+      previousPage: t("common.ui.previousPage"),
+      nextPage: t("common.ui.nextPage"),
+      dragToReorder: t("common.ui.dragToReorder"),
+      selectPhoto: t("common.ui.selectPhoto"),
+      dropFiles: t("common.ui.dropFiles"),
+      browse: t("common.ui.browse"),
+      tags: t("common.ui.tags"),
+      addTag: t("common.ui.addTag"),
+      removeTag: (tag) => t("common.ui.removeTag", { tag }),
+      detectedFace: t("common.ui.detectedFace"),
+      unlinkFace: (name) => t("common.ui.unlinkFace", { name }),
+      remove: t("common.remove"),
+      removeTitle: (item) => t("common.ui.removeTitle", { item }),
+      cannotBeUndone: t("common.ui.cannotBeUndone"),
+      bookClosed: t("common.ui.bookClosed"),
+      bookEnd: t("common.ui.bookEnd"),
+      bookTurned: (turned, total) => t("common.ui.bookTurned", { turned, total }),
+    }),
+    [t],
+  );
+  return (
+    <LocaleProvider locale={localeTag(i18n.language)} labels={uiLabels}>
+      <HistoricalDateInputLabelsProvider labels={labels}>
+        {children}
+      </HistoricalDateInputLabelsProvider>
+    </LocaleProvider>
   );
 }
 
@@ -139,7 +230,8 @@ function RootDocument({
 }) {
   return (
     <html
-      lang={language}
+      // en-GB, not bare "en", so spellcheck and screen-reader voices use British English.
+      lang={localeTag(language)}
       // The anti-flash script below mutates this element's class before
       // hydration runs, so its class will legitimately differ from what was
       // server-rendered — that's the point, not a bug, so don't let React

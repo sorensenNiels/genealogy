@@ -9,6 +9,7 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import { toSupportedLanguage } from "../../i18n/create-i18n-instance";
+import { useConfigurableOptions } from "../../lib/configurable-options";
 import { formatDisplayDate } from "../../lib/format-date";
 import { labelFor } from "../../lib/person-display";
 import { usePersonName } from "../../lib/person-name";
@@ -19,7 +20,6 @@ import {
   listNames,
   listUnions,
 } from "../../server/functions/person.functions";
-import { listOptions } from "../../server/functions/settings.functions";
 import { listCitations, listSources } from "../../server/functions/source.functions";
 
 export const Route = createFileRoute("/people/$personId_/print")({
@@ -65,7 +65,7 @@ function PrintRoute() {
     queryKey: ["source", "listSources"],
     queryFn: () => listSources(),
   });
-  const options = useQuery({ queryKey: ["settings", "listOptions"], queryFn: () => listOptions() });
+  const options = useConfigurableOptions();
 
   if (person.isPending) {
     return <p className="text-muted-foreground">{t("person.detail.loading")}</p>;

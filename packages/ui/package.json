@@ -8,6 +8,7 @@
     "./styles.css": "./src/styles.css",
     "./lib/utils": "./src/lib/utils.ts",
     "./lib/read-only": "./src/lib/read-only.tsx",
+    "./lib/locale": "./src/lib/locale.tsx",
     "./lib/*": "./src/lib/*.ts",
     "./hooks/*": "./src/hooks/*.ts",
     "./components/ui/*": "./src/components/ui/*.tsx",

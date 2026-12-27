@@ -120,6 +120,7 @@ function FontSelect({
   value: FontKey;
   onChange: (value: FontKey) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <LabeledField label={label} asDiv>
       <Select
@@ -129,7 +130,12 @@ function FontSelect({
         className="w-full"
         options={(Object.keys(FONTS) as FontKey[]).map((key) => ({
           value: key,
-          label: <span style={{ fontFamily: FONTS[key].stack }}>{FONTS[key].label}</span>,
+          label: (
+            <span style={{ fontFamily: FONTS[key].stack }}>
+              {/* The font names are proper nouns; only "System default" is words to translate. */}
+              {key === "system" ? t("appearance.fontSystem") : FONTS[key].label}
+            </span>
+          ),
         }))}
       />
     </LabeledField>

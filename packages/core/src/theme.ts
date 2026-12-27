@@ -47,7 +47,7 @@ export const cssColorSchema = z
   .max(64)
   .regex(
     /^(#[0-9a-fA-F]{3,8}|(oklch|oklab|lch|lab|rgb|rgba|hsl|hsla)\([0-9.\s%,/+-]+\))$/,
-    "Not a CSS color (use #rrggbb or a function such as oklch(…))",
+    "Not a CSS colour (use #rrggbb or a function such as oklch(…))",
   );
 
 export const themeColorsSchema = z.object(

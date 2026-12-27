@@ -18,7 +18,10 @@ the photo grid, file drop zone, tag group and calendar.
 - `packages/ui/src/components/<name>.tsx` holds the **app-level component**
   that pages import as `@genealogy/ui/components/<name>`. It composes the
   primitive into the API the app wants (labels, read-only handling, i18n-free
-  props).
+  props). Any text the component writes itself (an `aria-label`, a default
+  title or placeholder) comes from `useUiLabels()` (`lib/locale.tsx`), with
+  its English in `ENGLISH_UI_LABELS` and its translation wired in
+  `AppLocale` — never a string literal, or Danish members get English.
 
 ## Steps
 

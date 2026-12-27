@@ -36,8 +36,10 @@ function associationFactLabel(
     association.role === "other" && association.label
       ? association.label
       : labelFor(options, "association_role", association.role);
+  const name = [association.associateGiven, association.associateSurname].filter(Boolean).join(" ");
+  // Blank only for a living associate whose name Settings hides from Viewers.
   const who = association.associatePersonId
-    ? [association.associateGiven, association.associateSurname].filter(Boolean).join(" ")
+    ? name || (association.associateRedacted ? t("person.livingPerson") : "")
     : (association.associateName ?? "");
   return t("person.citations.associationLabel", { role, name: who });
 }

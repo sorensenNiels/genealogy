@@ -3,7 +3,7 @@ import { createWriteStream } from "node:fs";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { CreateStaticSite } from "@genealogy/core";
+import { optionLabel, type CreateStaticSite, type Language } from "@genealogy/core";
 import {
   allParentOfEdges,
   allSpouseOfEdges,
@@ -85,7 +85,7 @@ export class StaticSiteService {
   /** Called only by `StaticSiteProcessor`. Throws on failure — left to BullMQ's own retry, same as `BackupService.createDump`. */
   async generate(userId: string, options: CreateStaticSite): Promise<void> {
     const [rows, ownPersonId, treeSettings, theme] = await Promise.all([
-      this.gather(),
+      this.gather(options.language),
       this.ownPersonId(userId),
       this.settings.getTreeSettings(),
       // The family site's theme, not the exporting admin's own choice.
@@ -162,7 +162,7 @@ export class StaticSiteService {
    * mid-export at worst leaves a dangling edge, which `assembleSiteData`
    * drops.
    */
-  private async gather(): Promise<SiteRows> {
+  private async gather(language: Language): Promise<SiteRows> {
     const [
       personRows,
       names,
@@ -187,6 +187,7 @@ export class StaticSiteService {
           topic: configurableOptions.topic,
           key: configurableOptions.key,
           label: configurableOptions.label,
+          labelDa: configurableOptions.labelDa,
         })
         .from(configurableOptions)
         .where(inArray(configurableOptions.topic, LABEL_TOPICS)),
@@ -196,7 +197,8 @@ export class StaticSiteService {
     const labels = new Map<string, Map<string, string>>();
     for (const option of options) {
       const topic = labels.get(option.topic) ?? new Map<string, string>();
-      topic.set(option.key, option.label);
+      // In the site's own language, not the exporting admin's.
+      topic.set(option.key, optionLabel(option, language));
       labels.set(option.topic, topic);
     }
     return {

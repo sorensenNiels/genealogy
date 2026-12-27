@@ -1,11 +1,11 @@
-import type { Gender } from "@genealogy/core";
+import { localeTag, type Gender } from "@genealogy/core";
 import { Button } from "@genealogy/ui/components/button";
 import { SectionCard } from "@genealogy/ui/components/section-card";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
-import { toSupportedLanguage } from "../i18n/create-i18n-instance";
+import { useConfigurableOptions } from "../lib/configurable-options";
 import {
   immichStatusQueryKey,
   immichUnavailableMessage,
@@ -16,7 +16,6 @@ import { usePersonName } from "../lib/person-name";
 import {
   censusGapsQuery,
   healthQuery,
-  listOptionsQuery,
   recentChangesQuery,
   researchTodoQuery,
   upkeepQuery,
@@ -41,7 +40,7 @@ export function ResearchTodoCard() {
   const { t } = useTranslation();
   const { formatName } = usePersonName();
   const todo = useQuery(researchTodoQuery());
-  const options = useQuery(listOptionsQuery());
+  const options = useConfigurableOptions();
   return (
     <SectionCard
       title={t("overview.researchTodo.title")}
@@ -168,10 +167,9 @@ export function CensusGapsCard() {
 export function RecentChangesCard() {
   const { t, i18n } = useTranslation();
   const { formatName } = usePersonName();
-  const language = toSupportedLanguage(i18n.language);
   const changes = useQuery(recentChangesQuery());
   const when = (date: Date) =>
-    date.toLocaleDateString(language === "da" ? "da-DK" : "en-GB", {
+    date.toLocaleDateString(localeTag(i18n.language), {
       day: "numeric",
       month: "short",
     });
@@ -231,7 +229,7 @@ export function RecentChangesCard() {
  * read the whole tree — and "Check again" redoes them.
  */
 export function UpkeepCard() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const upkeep = useQuery(upkeepQuery());
   const recheck = useMutation({
@@ -304,7 +302,7 @@ export function UpkeepCard() {
               </ul>
               <p className="text-xs text-muted-foreground">
                 {t("overview.thingsToLook.checkedAt", {
-                  time: data.checkedAt.toLocaleTimeString(),
+                  time: data.checkedAt.toLocaleTimeString(localeTag(i18n.language)),
                 })}
               </p>
             </div>
@@ -320,7 +318,7 @@ export function UpkeepCard() {
  * their own on everyone's Overview — nothing a family member can act on.
  */
 export function SystemCard() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const health = useQuery(healthQuery());
   const status = useImmichStatus();
@@ -358,7 +356,7 @@ export function SystemCard() {
             <p>
               {t("overview.checkedAt", {
                 status: health.data.status,
-                time: health.data.checkedAt.toLocaleTimeString(),
+                time: health.data.checkedAt.toLocaleTimeString(localeTag(i18n.language)),
               })}
             </p>
           )}
@@ -384,7 +382,9 @@ export function SystemCard() {
             ))}
           {status.data && (
             <p className="text-muted-foreground">
-              {t("immich.checkedAt", { time: status.data.checkedAt.toLocaleTimeString() })}
+              {t("immich.checkedAt", {
+                time: status.data.checkedAt.toLocaleTimeString(localeTag(i18n.language)),
+              })}
             </p>
           )}
         </div>

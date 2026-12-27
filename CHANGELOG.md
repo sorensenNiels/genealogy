@@ -8,6 +8,54 @@ changed. Planned work is in [ROADMAP.md](docs/ROADMAP.md), ideas in
 The app has no releases yet, so entries are grouped by date. When something
 ships, add it under today's date and update docs/FEATURES.md in the same change.
 
+## 2026-12-27
+
+### Added
+
+- Two-step verification: on Profile → Security, members can turn on sign-in
+  codes by email, by an authenticator app (with backup codes), or both.
+  Email/password sign-in then asks for a code, with an option to trust the
+  device for 30 days. Admins always get codes by email; they can't turn it
+  off.
+
+- Friend is a built-in role on the person page's "Friends, witnesses &
+  godparents" card, so a friend — and, through them, the friend's own
+  family — can be linked to someone in the tree. GEDCOM 7 exports it as
+  `ROLE FRIEND`; import also recognises "ven" and "veninde".
+- Friends on the tree: a badge on the card of anyone with friends recorded,
+  and a Friends list in the tree's side panel with a button that opens each
+  friend's own family tree.
+
+### Fixed
+
+- English is British English throughout: dates and times are written the
+  British way everywhere (the Members page's invitation dates said
+  "Dec 27, 2026", and Overview's "checked at" times used a 12-hour clock),
+  and the spelling is British ("Customise", "Centre tree here", "Colours").
+- More of the app follows the selected language: sign-in, sign-up,
+  invitation and password errors (wrong password, account already exists,
+  too many attempts, not invited, …); the photo viewer's and photo book's
+  buttons and page counter; the upload area's "Drag photos here, or
+  browse"; the tag field; the "Choose a photo" crop dialog; the "System
+  default" font in the theme editor; and a few more error messages.
+
+- Date fields follow the selected language: the Exact/About/Before/After/
+  Between dropdown in front of a date, "and" between a range's two dates,
+  and the date-picker buttons now show in Danish too. The date picker's
+  month and weekday names, and its first day of the week, follow the app's
+  language instead of the browser's, as do the "checked at" times on
+  Overview.
+- Dropdown choices follow the selected language: roles (friend, godparent,
+  witness, …), life event types, union statuses, census positions and the
+  other Settings-managed choices now show in Danish for Danish users. Each
+  choice has an English and a Danish label, both edited in Settings → Dropdown
+  options; one without a Danish label shows its English one. The static site
+  uses the labels for its own language, and GEDCOM import also matches the
+  Danish labels.
+- Buttons, tabs and other clickable controls show the pointing-hand cursor
+  on hover again (disabled ones keep the arrow), and every delete (bin)
+  icon is red.
+
 ## 2026-12-08
 
 ### Added

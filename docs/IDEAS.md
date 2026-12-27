@@ -100,6 +100,12 @@ The next items to scope:
   neighbours, guardians). They are often hidden relatives, and this is the
   classic way through a brick wall. _Builds on:_ the associations table, its
   "name only" associates, and record rows.
+- 💡 **How are we connected?** Pick two people and show the shortest path
+  between them across parent, spouse and association links ("Grandma →
+  friend of → Hans → father of → Jens"). Needs a decision: associations are
+  relational, so either mirror them as graph edges or search in two steps.
+  Depth-capped like every other traversal. _Builds on:_ the AGE graph and
+  the associations table.
 - 💡 **Import media from a GEDCOM 7 zip (`.gdz`).** A 5.5.1 file only holds
   photo paths, but a GEDCOM 7 zip carries the files. Those could go into
   Immich, linked to the people. _Builds on:_ Immich upload and person links.
@@ -421,9 +427,11 @@ migration).
 - 💡 **Archive-trip mode.** A phone-friendly page for quickly adding a note, a
   photo or a citation at an archive or cemetery, to be tidied up later. It
   would be most useful if it worked offline and synced afterwards.
-- 💡 **Stronger sign-in for admins.** Two-factor authentication or passkeys,
-  at least for admins, who can restore backups and delete people. Needs a
-  check of better-auth's plugins for these against the library rule.
+- 💡 **Passkeys.** Two-step verification shipped 2026-12-27, opt-in for
+  everyone and always on (by email) for admins. Passkeys would be the next
+  step. better-auth has a passkey plugin; check it against the library rule
+  first. The auth proxy should also forward the browser's IP, so the 2FA
+  plugin's per-IP rate limit works.
 
 ## External data
 

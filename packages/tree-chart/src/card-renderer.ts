@@ -300,6 +300,7 @@ function drawCard(
   if (settings.showGenderBadge && info && info.gender !== "U") {
     drawGenderBadge(card, info.gender);
   }
+  if (info?.friendsLabel) drawFriendsBadge(card, info.friendsLabel);
   card
     .append("rect")
     .attr("class", "card-border")
@@ -385,6 +386,33 @@ function drawGenderBadge(
     .attr("class", "card-gender-icon")
     .attr("transform", `translate(${cx - 5.5}, ${cy - 5.5}) scale(${scale})`);
   for (const d of GENDER_ICON_PATHS[gender]) icon.append("path").attr("d", d);
+}
+
+/** Lucide's `users` icon (24×24, stroked) — same reason as `GENDER_ICON_PATHS`. */
+const FRIENDS_ICON_PATHS = [
+  "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2",
+  "M13 7a4 4 0 1 0-8 0a4 4 0 1 0 8 0",
+  "M22 21v-2a4 4 0 0 0-3-3.87",
+  "M16 3.13a4 4 0 0 1 0 7.75",
+];
+
+/**
+ * A small disc over the photo's top-right corner for someone with friends
+ * recorded — the gender badge's counterpart at the top, clear of the
+ * mourning band on the top-left. Its tooltip says what it means; selecting
+ * the card lists the friends in the side panel.
+ */
+function drawFriendsBadge(card: Selection<SVGGElement, CardDatum, null, undefined>, label: string) {
+  const cx = PHOTO_X + PHOTO_SIZE - 3;
+  const cy = PHOTO_Y + 3;
+  const badge = card.append("g").attr("class", "card-friends");
+  badge.append("title").text(label);
+  badge.append("circle").attr("cx", cx).attr("cy", cy).attr("r", BADGE_RADIUS);
+  const icon = badge
+    .append("g")
+    .attr("class", "card-friends-icon")
+    .attr("transform", `translate(${cx - 5.5}, ${cy - 5.5}) scale(${11 / 24})`);
+  for (const d of FRIENDS_ICON_PATHS) icon.append("path").attr("d", d);
 }
 
 /**

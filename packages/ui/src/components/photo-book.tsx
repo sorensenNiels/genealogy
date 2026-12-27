@@ -1,6 +1,7 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { useUiLabels } from "../lib/locale";
 import { cn } from "../lib/utils";
 import { Lightbox, LightboxButton } from "./lightbox";
 
@@ -122,6 +123,7 @@ export function PhotoBook({
   pages,
   paperStyle,
 }: PhotoBookProps) {
+  const labels = useUiLabels();
   const [turnedLeaves, setTurnedLeaves] = useState(0);
   // The leaf currently mid-flip stays on top of the whole stack for the
   // duration of its own rotation, then settles into its resting z-index only
@@ -267,13 +269,17 @@ export function PhotoBook({
       </div>
 
       <div className="flex items-center gap-4 text-white">
-        <LightboxButton onClick={prev} disabled={atStart} aria-label="Previous page">
+        <LightboxButton onClick={prev} disabled={atStart} aria-label={labels.previousPage}>
           <ChevronLeftIcon className="size-5" />
         </LightboxButton>
         <span className="min-w-32 text-center font-mono text-xs text-white/70">
-          {atStart ? "Closed" : atEnd ? "End of album" : `Turned ${turnedLeaves} of ${totalLeaves}`}
+          {atStart
+            ? labels.bookClosed
+            : atEnd
+              ? labels.bookEnd
+              : labels.bookTurned(turnedLeaves, totalLeaves)}
         </span>
-        <LightboxButton onClick={next} disabled={atEnd} aria-label="Next page">
+        <LightboxButton onClick={next} disabled={atEnd} aria-label={labels.nextPage}>
           <ChevronRightIcon className="size-5" />
         </LightboxButton>
       </div>

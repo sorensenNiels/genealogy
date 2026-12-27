@@ -2,6 +2,7 @@ import { Autocomplete as AutocompletePrimitive } from "@base-ui/react/autocomple
 import { XIcon } from "lucide-react";
 import type { FocusEventHandler, KeyboardEventHandler } from "react";
 
+import { useUiLabels } from "../lib/locale";
 import { useReadOnly } from "../lib/read-only";
 import { cn } from "../lib/utils";
 
@@ -50,6 +51,7 @@ export function Autocomplete({
   onKeyDown,
   className,
 }: AutocompleteProps) {
+  const labels = useUiLabels();
   const isReadOnly = useReadOnly();
   return (
     <AutocompletePrimitive.Root
@@ -78,7 +80,7 @@ export function Autocomplete({
         />
         {clearable && value !== "" && (
           <AutocompletePrimitive.Clear
-            aria-label="Clear"
+            aria-label={labels.clear}
             className="shrink-0 rounded-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <XIcon className="size-3.5" aria-hidden="true" />

@@ -1,5 +1,6 @@
 import {
   defaultTreeSettings,
+  FRIEND_ROLE,
   formatKinship,
   formatLifespan,
   kinshipsFrom,
@@ -29,7 +30,7 @@ import { RemoveButton } from "@genealogy/ui/components/remove-button";
 import { ReadOnlyProvider } from "@genealogy/ui/lib/read-only";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
-import { Cross, DownloadIcon, Loader2, SearchIcon, UserRound, XIcon } from "lucide-react";
+import { Cross, DownloadIcon, Loader2, Network, SearchIcon, UserRound, XIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -39,7 +40,7 @@ import { formatDisplayDate } from "../lib/format-date";
 import { usePermissions } from "../lib/permissions";
 import { avatarColorClass, GenderIcon } from "../lib/person-display";
 import { usePersonName } from "../lib/person-name";
-import { lastTreeQuery } from "../lib/queries";
+import { associationsQuery, lastTreeQuery } from "../lib/queries";
 import {
   addOptions,
   type AddOption,
@@ -212,6 +213,8 @@ interface MergedTree {
   spouseEdges: Array<[string, string]>;
   parentsKnownIds: Set<string>;
   childrenKnownIds: Set<string>;
+  /** Who gets the friends badge — only a fetched `person.tree` knows, so someone pulled in by "Load more" gets it once the tree is centred near them. */
+  friendIds: Set<string>;
 }
 
 /** Edge keys, shared by `mergeTree`'s dedup and the removal set below so the two always agree. */
@@ -238,7 +241,7 @@ const NO_REMOVED_EDGES: RemovedEdges = { parentEdges: new Set(), spouseEdges: ne
 type TreeSource = Pick<
   ExtraTreeData,
   "people" | "parentEdges" | "spouseEdges" | "parentsKnownIds" | "childrenKnownIds"
->;
+> & { friendIds?: string[] };
 
 /**
  * Everything this visit knows, as one tree around `rootId`: every
@@ -285,6 +288,7 @@ function mergeTree(
     spouseEdges,
     parentsKnownIds: new Set(sources.flatMap((source) => source.parentsKnownIds)),
     childrenKnownIds: new Set(sources.flatMap((source) => source.childrenKnownIds)),
+    friendIds: new Set(sources.flatMap((source) => source.friendIds ?? [])),
   });
 }
 
@@ -466,10 +470,11 @@ function FamilyTree({
             // draws children, a descendants chart never draws parents.
             canLoadParents: view !== "descendants" && !merged!.parentsKnownIds.has(person.id),
             canLoadChildren: view !== "ancestors" && !merged!.childrenKnownIds.has(person.id),
+            friendsLabel: merged!.friendIds.has(person.id) ? t("tree.hasFriends") : null,
           }),
         ]),
       ),
-    [merged, kinships, language, treeSettings.dateDetail, directLineIds, view, formatName],
+    [merged, kinships, language, treeSettings.dateDetail, directLineIds, view, formatName, t],
   );
 
   // Defaults to the root rather than nobody, so the detail panel is already
@@ -1075,6 +1080,39 @@ function RelativeRow({
   );
 }
 
+/** A friend in the panel: their name (to their page), and a jump to their own family's tree. */
+function FriendRow({
+  friend,
+  centerSearch,
+}: {
+  friend: { id: string | null; name: string };
+  centerSearch: (personId: string) => TreeSearch;
+}) {
+  const { t } = useTranslation();
+  if (!friend.id) return <p className="text-sm">{friend.name}</p>;
+  const label = t("tree.showFriendTree", { name: friend.name });
+  return (
+    <div className="flex items-center justify-between gap-2 text-sm">
+      <Link
+        to="/people/$personId"
+        params={{ personId: friend.id }}
+        className="min-w-0 truncate hover:underline"
+      >
+        {friend.name}
+      </Link>
+      <Link
+        to="/tree"
+        search={centerSearch(friend.id)}
+        className={buttonVariants({ variant: "ghost", size: "icon", className: "size-6" })}
+        aria-label={label}
+        title={label}
+      >
+        <Network className="size-3.5" aria-hidden="true" />
+      </Link>
+    </div>
+  );
+}
+
 /**
  * Search for an existing person to link, or create a blank one on the spot —
  * mirroring the person page's own "add relative" dialogs, but deliberately
@@ -1242,7 +1280,7 @@ function DetailPanel({
   person: TreePersonRow;
   isRoot: boolean;
   tree: MergedTree;
-  /** Search params for "Center tree here", keeping the current chart and direction. */
+  /** Search params for "Centre tree here", keeping the current chart and direction. */
   centerSearch: (personId: string) => TreeSearch;
   onAdded: (update: Partial<ExtraTreeData>) => void;
   onRemoved: (removal: { parentEdge?: string; spouseEdge?: string }) => void;
@@ -1338,6 +1376,33 @@ function DetailPanel({
     ...(relatives.data?.parents ?? []).map((parent) => parent.id),
   ]);
   const photoUrl = person.photoPath ? `${publicBackendUrl}/uploads/${person.photoPath}` : null;
+
+  // Friends live outside the family links the chart draws — each one's own
+  // family is a separate tree, reached by re-centring on them. Recorded on
+  // either person, so both directions count; a friendship recorded on both
+  // sides shows once. Same query (and cache) as the person page's card.
+  const associations = useQuery(associationsQuery(person.id));
+  const friends = new Map<string, { id: string | null; name: string }>();
+  for (const row of associations.data?.own ?? []) {
+    if (row.role !== FRIEND_ROLE) continue;
+    friends.set(row.associatePersonId ?? row.id, {
+      id: row.associatePersonId,
+      name: row.associatePersonId
+        ? formatName({
+            given: row.associateGiven ?? "",
+            surname: row.associateSurname ?? "",
+            redacted: row.associateRedacted,
+          })
+        : (row.associateName ?? ""),
+    });
+  }
+  for (const row of associations.data?.appearances ?? []) {
+    if (row.role !== FRIEND_ROLE) continue;
+    friends.set(row.personId, {
+      id: row.personId,
+      name: formatName({ given: row.ownerGiven, surname: row.ownerSurname }),
+    });
+  }
 
   return (
     <div className="w-80 max-w-full shrink-0 overflow-y-auto rounded-lg border bg-card p-4">
@@ -1491,6 +1556,17 @@ function DetailPanel({
           </>
         )}
       </section>
+
+      {friends.size > 0 && (
+        <section className="mt-4 space-y-2">
+          <h3 className="text-xs font-medium text-muted-foreground uppercase">
+            {t("tree.friends")}
+          </h3>
+          {[...friends.entries()].map(([key, friend]) => (
+            <FriendRow key={key} friend={friend} centerSearch={centerSearch} />
+          ))}
+        </section>
+      )}
     </div>
   );
 }

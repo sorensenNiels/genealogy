@@ -28,6 +28,12 @@ export class ProfileRouter {
         this.profile.getMyProfile(ctx.session.user.id),
       ),
 
+      // The member's own sign-in security, for Profile → Security. Turning
+      // 2FA on/off goes through better-auth's /two-factor/* endpoints, not here.
+      twoFactorStatus: protectedProcedure.query(({ ctx }) =>
+        this.profile.getTwoFactorStatus(ctx.session.user.id),
+      ),
+
       updateProfile: protectedProcedure
         .input(updateProfileSchema)
         .mutation(({ input, ctx }) => this.profile.updateProfile(ctx.session.user.id, input)),

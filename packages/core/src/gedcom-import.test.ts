@@ -6,6 +6,7 @@ import {
   decodeAnsel,
   decodeGedcomBytes,
   gedcomEventTag,
+  gedcom7Role,
   gedcomNameType,
   gedcomQuay,
   parseGedcom,
@@ -42,10 +43,12 @@ const vocabulary: GedcomImportVocabulary = {
     label: key,
   })),
   parentage: ["birth", "adopted", "step", "foster", "unknown"].map((key) => ({ key, label: key })),
-  association_role: ["godparent", "witness", "informant", "officiant", "other"].map((key) => ({
-    key,
-    label: key[0]!.toUpperCase() + key.slice(1),
-  })),
+  association_role: ["godparent", "witness", "informant", "officiant", "friend", "other"].map(
+    (key) => ({
+      key,
+      label: key[0]!.toUpperCase() + key.slice(1),
+    }),
+  ),
   research_note_type: [
     { key: "open_question", label: "Open question" },
     { key: "note", label: "Note" },
@@ -581,6 +584,8 @@ describe("export helpers", () => {
     expect(gedcomNameType("alternate_spelling")).toBe("alternate_spelling");
     expect(gedcomQuay("proven")).toBe("3");
     expect(gedcomQuay("speculative")).toBeNull();
+    expect(gedcom7Role("friend", "Friend")).toEqual({ role: "FRIEND", phrase: null });
+    expect(gedcom7Role("informant", "Informant")).toEqual({ role: "OTHER", phrase: "Informant" });
   });
 });
 
@@ -868,6 +873,23 @@ describe("planGedcomImport — associations, restrictions, to-dos, coordinates",
       }),
     ]);
     expect(result.warnings.find((w) => w.code === "missingReference")?.examples).toEqual(["@I9@"]);
+  });
+
+  it("reads a friend from GEDCOM 7's ROLE FRIEND and the Danish word in RELA", () => {
+    const result = plan([
+      ...HEAD,
+      "0 @I1@ INDI",
+      "1 ASSO @I2@",
+      "2 ROLE FRIEND",
+      "1 ASSO @I3@",
+      "2 RELA Veninde",
+      "0 @I2@ INDI",
+      "0 @I3@ INDI",
+    ]);
+    expect(result.persons[0]!.associations).toEqual([
+      expect.objectContaining({ associateRef: "I2", role: "friend", label: null }),
+      expect.objectContaining({ associateRef: "I3", role: "friend", label: null }),
+    ]);
   });
 
   it("ties marriage witnesses to the union, owned by its first partner", () => {

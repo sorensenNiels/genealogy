@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 
+import { useUiLabels } from "../lib/locale";
 import { useReadOnly } from "../lib/read-only";
 import { Button } from "./button";
 import { ConfirmDialog } from "./confirm-dialog";
@@ -22,9 +23,10 @@ export function RemoveButton({
   onConfirm,
   trigger,
   title,
-  description = "This cannot be undone.",
-  actionLabel = "Remove",
+  description,
+  actionLabel,
 }: RemoveButtonProps) {
+  const labels = useUiLabels();
   const isReadOnly = useReadOnly();
   if (isReadOnly) return null;
   return (
@@ -32,13 +34,13 @@ export function RemoveButton({
       trigger={
         trigger ?? (
           <Button variant="ghost" size="sm">
-            Remove
+            {labels.remove}
           </Button>
         )
       }
-      title={title ?? `Remove ${itemLabel}?`}
-      description={description}
-      confirmLabel={actionLabel}
+      title={title ?? labels.removeTitle(itemLabel)}
+      description={description ?? labels.cannotBeUndone}
+      confirmLabel={actionLabel ?? labels.remove}
       onConfirm={onConfirm}
     />
   );

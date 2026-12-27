@@ -297,7 +297,31 @@ export class PersonRouter {
         const marriages = tree.marriages.filter(
           (marriage) => !hidden.has(marriage.personAId) && !hidden.has(marriage.personBId),
         );
-        return { ...tree, people, marriages };
+        // The badge follows `association.list`, which the side panel shows:
+        // nothing for a person shown by name only; their own friend rows
+        // whoever the friend is; a row recorded on someone else only when
+        // that someone isn't hidden. The other ends are mostly off the tree,
+        // so they need their own check.
+        const { friendLinks, ...rest } = tree;
+        const hiddenOwners = await this.redactor.hiddenIds(
+          viewerOf(ctx),
+          friendLinks.map((link) => link.personId),
+        );
+        const inTree = new Set(people.map((person) => person.id));
+        const friendIds = new Set<string>();
+        for (const link of friendLinks) {
+          if (inTree.has(link.personId)) friendIds.add(link.personId);
+          const friend = link.associatePersonId;
+          if (friend && inTree.has(friend) && !hiddenOwners.has(link.personId)) {
+            friendIds.add(friend);
+          }
+        }
+        return {
+          ...rest,
+          people,
+          marriages,
+          friendIds: [...friendIds].filter((id) => !hidden.has(id)),
+        };
       }),
 
       listNames: protectedProcedure

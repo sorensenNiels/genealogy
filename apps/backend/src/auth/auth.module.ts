@@ -5,11 +5,14 @@ import { Global, Module } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { twoFactor } from "better-auth/plugins/two-factor";
 import { and, count, desc, eq, gt, isNull } from "drizzle-orm";
 
 import { corsOrigins } from "../config/env.js";
 import { DRIZZLE } from "../database/database.module.js";
+import { MailModule } from "../mail/mail.module.js";
+import { MailService } from "../mail/mail.service.js";
 
 export const AUTH = "AUTH";
 
@@ -37,6 +40,37 @@ async function pendingInvitation(db: Database, email: string) {
 }
 
 /**
+ * How long an emailed sign-in code works, in minutes. Longer than the
+ * plugin's 3-minute default because the mail goes through the BullMQ queue
+ * and then the member's mail provider, either of which can lag.
+ */
+const EMAIL_CODE_MINUTES = 10;
+
+/** Queues the emailed sign-in code, in the member's chosen language. */
+async function sendTwoFactorCode(
+  db: Database,
+  mail: MailService,
+  recipient: { id: string; email: string },
+  code: string,
+): Promise<void> {
+  const [profile] = await db
+    .select({ language: userProfiles.language })
+    .from(userProfiles)
+    .where(eq(userProfiles.userId, recipient.id))
+    .limit(1);
+  const danish = profile?.language === "da";
+  await mail.enqueueMail(
+    {
+      to: recipient.email,
+      subject: danish ? `Din bekræftelseskode: ${code}` : `Your verification code: ${code}`,
+      template: "two-factor-code",
+      context: { danish, code, minutes: EMAIL_CODE_MINUTES },
+    },
+    { secret: true },
+  );
+}
+
+/**
  * A named function rather than an inline factory: `betterAuth`'s return type
  * is generic over its config, and the bare `Auth` type exported by the
  * package (parameterised over the *default* config) isn't assignable from a
@@ -44,8 +78,10 @@ async function pendingInvitation(db: Database, email: string) {
  * imports `Auth` from here (via `ReturnType<typeof createAuth>`) instead of
  * from "better-auth" directly.
  */
-function createAuth(config: ConfigService, db: Database) {
+function createAuth(config: ConfigService, db: Database, mail: MailService) {
   return betterAuth({
+    // The issuer authenticator apps list the account under.
+    appName: "Genealogy",
     database: drizzleAdapter(db, { provider: "pg", schema }),
     emailAndPassword: { enabled: true },
     socialProviders: {
@@ -65,6 +101,29 @@ function createAuth(config: ConfigService, db: Database) {
       },
     },
     /**
+     * Opt-in two-factor sign-in, set up per member on their Profile page:
+     * a code by email, an authenticator app, or both (once 2FA is on, the
+     * emailed code is always offered — it doubles as the fallback for a lost
+     * phone, alongside the app's backup codes). The plugin only intercepts
+     * email/password sign-in; "Continue with Google" is left to Google's own
+     * 2-Step Verification.
+     *
+     * Not `allowPasswordless`: turning 2FA off, or setting up an app, needs
+     * the member's password, so a stolen session cookie alone can't remove
+     * the second factor.
+     */
+    plugins: [
+      twoFactor({
+        otpOptions: {
+          period: EMAIL_CODE_MINUTES,
+          // Only a hash of the code is kept, like invitation tokens (and
+          // the mail job carrying it is deleted once sent).
+          storeOTP: "hashed",
+          sendOTP: ({ user, otp }) => sendTwoFactorCode(db, mail, user, otp),
+        },
+      }),
+    ],
+    /**
      * Sign-up is invite-only, enforced here — the one place every new account
      * passes through, whether by email/password or Google. A new account
      * needs a pending invitation for its email; email/password sign-up must
@@ -73,6 +132,48 @@ function createAuth(config: ConfigService, db: Database) {
      * account on an empty database is let through as admin, so a fresh
      * install can be set up at all.
      */
+    /**
+     * Admins always have two-step verification by email; they can add an
+     * app, but never turn it off. Enforced here, at the moment it matters,
+     * rather than by setting the flag once: that also covers an admin
+     * created before this rule, a member promoted to admin later, and a
+     * flag cleared by hand in the database.
+     *
+     * - Before an email/password sign-in, an admin's `twoFactorEnabled` is
+     *   switched on if it's off, so the credential sign-in that follows
+     *   loads it as on and the `twoFactor` plugin asks for a code. The plugin
+     *   always offers the emailed code, so no setup step is needed.
+     * - Turning 2FA off is refused for an admin. A demoted admin can turn it
+     *   off on their next visit to Profile → Security.
+     */
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === "/sign-in/email") {
+          const body = ctx.body as { email?: unknown } | undefined;
+          if (typeof body?.email !== "string") return;
+          await db
+            .update(userTable)
+            .set({ twoFactorEnabled: true })
+            .where(
+              and(
+                eq(userTable.email, body.email.trim().toLowerCase()),
+                eq(userTable.role, "admin"),
+                eq(userTable.twoFactorEnabled, false),
+              ),
+            );
+          return;
+        }
+        if (ctx.path === "/two-factor/disable") {
+          const session = await getSessionFromCtx(ctx);
+          if (session?.user.role === "admin") {
+            throw new APIError("FORBIDDEN", {
+              message: "Admins must keep two-step verification on",
+              code: "ADMIN_TWO_FACTOR_REQUIRED",
+            });
+          }
+        }
+      }),
+    },
     databaseHooks: {
       user: {
         create: {
@@ -84,6 +185,7 @@ function createAuth(config: ConfigService, db: Database) {
             if (!invitation) {
               throw new APIError("FORBIDDEN", {
                 message: "This family tree is invite-only — ask an admin for an invitation",
+                code: "NOT_INVITED",
               });
             }
             if (context?.path === "/sign-up/email") {
@@ -92,6 +194,7 @@ function createAuth(config: ConfigService, db: Database) {
               if (hashInvitationToken(token) !== invitation.tokenHash) {
                 throw new APIError("FORBIDDEN", {
                   message: "That invitation link doesn't match this email address",
+                  code: "INVITATION_EMAIL_MISMATCH",
                 });
               }
             }
@@ -127,10 +230,11 @@ export type Auth = ReturnType<typeof createAuth>;
  */
 @Global()
 @Module({
+  imports: [MailModule],
   providers: [
     {
       provide: AUTH,
-      inject: [ConfigService, DRIZZLE],
+      inject: [ConfigService, DRIZZLE, MailService],
       useFactory: createAuth,
     },
   ],

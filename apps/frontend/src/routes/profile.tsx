@@ -17,21 +17,24 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { authClient, useSession } from "../lib/auth-client";
+import { authErrorMessage } from "../lib/auth-errors";
 import { usePersonName } from "../lib/person-name";
 import { themeStateQuery } from "../lib/queries";
 import { getPersonById } from "../server/functions/person.functions";
 import { getMyProfile, updateProfile } from "../server/functions/profile.functions";
 import { setMyTheme } from "../server/functions/theme.functions";
 import { PersonPicker } from "./-person-picker";
+import { SecuritySettings } from "./-security-settings";
 import { ThemePicker, ThemeSwatches } from "./-theme-components";
 
 // Language isn't here: it's switched from the header (`LanguageMenu` in
 // `-app-header.tsx`) or the ⌘K palette, so it's one step away on every page.
-const PROFILE_SECTIONS = ["account", "theme", "person"] as const;
+const PROFILE_SECTIONS = ["account", "security", "theme", "person"] as const;
 type ProfileSection = (typeof PROFILE_SECTIONS)[number];
 function sectionLabels(t: TFunction): Record<ProfileSection, string> {
   return {
     account: t("profile.sectionAccount"),
+    security: t("profile.sectionSecurity"),
     theme: t("profile.sectionTheme"),
     person: t("profile.sectionPerson"),
   };
@@ -185,6 +188,12 @@ function ProfileForm({
           </SectionCard>
         )}
 
+        {section === "security" && (
+          <SectionCard title={t("profile.sectionSecurity")} contentClassName="space-y-6">
+            <SecuritySettings email={email} />
+          </SectionCard>
+        )}
+
         {section === "theme" && (
           <SectionCard title={t("profile.theme")} contentClassName="space-y-6">
             <div className="space-y-2">
@@ -270,7 +279,7 @@ function ChangePassword() {
     try {
       const result = await authClient.changePassword({ currentPassword, newPassword });
       if (result.error) {
-        setPasswordError(result.error.message ?? t("profile.somethingWentWrong"));
+        setPasswordError(authErrorMessage(t, result.error));
         return;
       }
       setCurrentPassword("");

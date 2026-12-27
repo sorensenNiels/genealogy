@@ -1,3 +1,4 @@
+import { twoFactorClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
 import { loggedFetch } from "./network-logging";
@@ -10,6 +11,10 @@ import { loggedFetch } from "./network-logging";
  */
 export const authClient = createAuthClient({
   fetchOptions: { customFetchImpl: loggedFetch },
+  // No `twoFactorPage`/`onTwoFactorRedirect`: login.tsx reads
+  // `twoFactorRedirect` off the sign-in result and shows the code step in
+  // place, so the typed email and password never leave the page's state.
+  plugins: [twoFactorClient()],
 });
 
 export const { useSession } = authClient;

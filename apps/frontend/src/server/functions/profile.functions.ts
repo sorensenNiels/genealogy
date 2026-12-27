@@ -3,6 +3,7 @@ import {
   overviewPreferencesSchema,
   peopleListPreferencesChangeSchema,
   personIdSchema,
+  toLanguage,
   updateProfileSchema,
 } from "@genealogy/core";
 import { createServerFn } from "@tanstack/react-start";
@@ -18,6 +19,10 @@ export const getMyProfile = createServerFn({ method: "GET" }).handler(() =>
   trpcProxy.profile.myProfile.query(),
 );
 
+export const getTwoFactorStatus = createServerFn({ method: "GET" }).handler(() =>
+  trpcProxy.profile.twoFactorStatus.query(),
+);
+
 /**
  * Used from `__root.tsx`'s `beforeLoad`, once a session is confirmed present,
  * to pick the language SSR renders the very first HTML byte in — see
@@ -30,7 +35,7 @@ export const getMyProfile = createServerFn({ method: "GET" }).handler(() =>
  */
 export const getMyLanguage = createServerFn({ method: "GET" }).handler(async () => {
   const profile = await trpcProxy.profile.myProfile.query();
-  const language = profile.language === "da" ? "da" : "en";
+  const language = toLanguage(profile.language);
   setCookie(LANGUAGE_COOKIE, language, { path: "/", maxAge: 60 * 60 * 24 * 365 });
   return language;
 });

@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import {
   INVITATION_LIFETIME_DAYS,
   formatPersonName,
+  toLanguage,
   type CreateInvitation,
   type MemberRole,
 } from "@genealogy/core";
@@ -221,7 +222,7 @@ export class MembersService {
       .leftJoin(userProfiles, eq(userProfiles.userId, user.id))
       .where(eq(user.id, actorId));
     const link = `${this.config.getOrThrow<string>("APP_URL").replace(/\/$/, "")}/invite/${token}`;
-    const language = actor?.language === "da" ? "da" : "en";
+    const language = toLanguage(actor?.language);
     const inviterName = actor?.name ?? "Someone";
     await this.mail.enqueueMail({
       to: invitation!.email,

@@ -10,6 +10,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { authClient } from "../lib/auth-client";
+import { authErrorMessage } from "../lib/auth-errors";
 import { describeInvitation } from "../server/functions/members.functions";
 
 /**
@@ -115,7 +116,7 @@ function SignUpForm({ token, email }: { token: string; email: string }) {
           inviteToken: token,
         } as Parameters<typeof authClient.signUp.email>[0]);
         if (result.error) {
-          setError(result.error.message ?? t("login.somethingWentWrong"));
+          setError(authErrorMessage(t, result.error));
           return;
         }
         await navigate({ to: "/" });

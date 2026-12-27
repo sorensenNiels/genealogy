@@ -27,20 +27,23 @@ enums" in `TECH_STACK.md`.
 
    ```sql
    --> statement-breakpoint
-   INSERT INTO "configurable_options" ("topic", "key", "label", "sort_order", "is_protected") VALUES
-   ('my_topic', 'first_key', 'First label', 0, false),
-   ('my_topic', 'other', 'Other', 1, true);
+   INSERT INTO "configurable_options" ("topic", "key", "label", "label_da", "sort_order", "is_protected") VALUES
+   ('my_topic', 'first_key', 'First label', 'Første etiket', 0, false),
+   ('my_topic', 'other', 'Other', 'Andet', 1, true);
    ```
 
-   `key` is what the column stores and never changes; `label` and `sort_order`
-   are editable. Mark a key `is_protected` only when code depends on that exact
+   `key` is what the column stores and never changes; `label` (English),
+   `label_da` (Danish — always seed it) and `sort_order` are editable. Mark a key `is_protected` only when code depends on that exact
    key (as `event_type`'s `other`/`birth`/`death` do). Protected options can be
    relabeled but not deleted.
 4. **Settings page label** — add `my_topic: t("settings.topic.my_topic")` to the
    topic-label map in `apps/frontend/src/routes/settings.tsx`, and the string in
    both locales (the `add-translations` skill).
-5. **In the UI** — fetch options with `listOptionsQuery()` (`lib/queries.ts`,
-   wrapping the `listOptions` server function), then:
+5. **In the UI** — read options with `useConfigurableOptions()`
+   (`lib/configurable-options.ts`), which labels them in the UI language;
+   a loader prefetches `listOptionsQuery()` (`lib/queries.ts`). Never
+   `useQuery(listOptionsQuery())` directly outside Settings — that shows
+   English labels to Danish users. Then:
    - `selectOptionsFor(options, "my_topic")` for a `Select`'s `options`,
    - `optionsFor(options, "my_topic")` for the raw rows,
    - `labelFor(options, "my_topic", key)` to display a stored key,
@@ -53,4 +56,6 @@ enums" in `TECH_STACK.md`.
 7. **GEDCOM** — if the value should round-trip, map it in the import/export.
 
 Option labels are user data, not app strings, so they aren't translated
-through i18n.
+through i18n: each option carries its own English `label` and Danish
+`labelDa`, edited in Settings. Backend code that shows a label in a chosen
+language uses `optionLabel(option, language)` from `@genealogy/core`.

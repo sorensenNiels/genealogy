@@ -37,7 +37,7 @@ export type AlbumCoverStyle = z.infer<typeof albumCoverStyleSchema>;
 
 /** Shelf-spine/book-cover appearance, chosen at creation — physical albums only. */
 export const albumCoverSchema = z.object({
-  color: z.string().regex(/^#[0-9a-f]{6}$/i, "Expected a 6-digit hex color"),
+  color: z.string().regex(/^#[0-9a-f]{6}$/i, "Expected a 6-digit hex colour"),
   style: albumCoverStyleSchema,
 });
 export type AlbumCover = z.infer<typeof albumCoverSchema>;

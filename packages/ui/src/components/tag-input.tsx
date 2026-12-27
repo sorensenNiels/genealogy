@@ -7,6 +7,7 @@ import {
   TagList as RACTagList,
 } from "react-aria-components";
 
+import { useUiLabels } from "../lib/locale";
 import { useReadOnly } from "../lib/read-only";
 import { Autocomplete } from "./autocomplete";
 import { Badge } from "./badge";
@@ -29,6 +30,7 @@ export interface TagInputProps {
  * every keystroke, it has no notion of "commit," so that's handled here.
  */
 export function TagInput({ value, onChange, suggestions, placeholder }: TagInputProps) {
+  const labels = useUiLabels();
   const [draft, setDraft] = useState("");
 
   const addTag = (raw: string) => {
@@ -45,7 +47,7 @@ export function TagInput({ value, onChange, suggestions, placeholder }: TagInput
     <div className="space-y-2">
       {value.length > 0 && (
         <RACTagGroup
-          aria-label="Tags"
+          aria-label={labels.tags}
           onRemove={(keys) => {
             const removed = new Set(keys);
             onChange(value.filter((tag) => !removed.has(tag)));
@@ -59,7 +61,7 @@ export function TagInput({ value, onChange, suggestions, placeholder }: TagInput
                   {!isReadOnly && (
                     <RACButton
                       slot="remove"
-                      aria-label={`Remove ${item.id}`}
+                      aria-label={labels.removeTag(item.id)}
                       className="rounded-full p-0.5 hover:bg-secondary-foreground/10"
                     >
                       <XIcon className="size-3" />
@@ -76,7 +78,7 @@ export function TagInput({ value, onChange, suggestions, placeholder }: TagInput
           value={draft}
           onValueChange={setDraft}
           options={remainingSuggestions}
-          placeholder={placeholder ?? "Add a tag"}
+          placeholder={placeholder ?? labels.addTag}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === ",") {
               event.preventDefault();

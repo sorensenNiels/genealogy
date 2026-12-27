@@ -71,6 +71,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { toSupportedLanguage, type SupportedLanguage } from "../../i18n/create-i18n-instance";
+import { useConfigurableOptions } from "../../lib/configurable-options";
 import { publicBackendUrl } from "../../lib/env";
 import { formatDisplayDate } from "../../lib/format-date";
 import { useOptimisticMutation } from "../../lib/optimistic";
@@ -380,7 +381,7 @@ function People() {
     // (`isPlaceholderData`) until the new ones arrive.
     placeholderData: keepPreviousData,
   });
-  const options = useQuery(listOptionsQuery());
+  const options = useConfigurableOptions();
 
   // Creates a blank record (every field on CreatePerson defaults) and drops
   // straight onto its own page — the same always-editable "person ui" used

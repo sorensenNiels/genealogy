@@ -1,7 +1,10 @@
+import { XIcon } from "lucide-react";
 import { useState, type ReactElement, type ReactNode } from "react";
 
+import { useUiLabels } from "../lib/locale";
 import { cn } from "../lib/utils";
 import { Button, type ButtonProps } from "./button";
+import { Button as VendorButton } from "./ui/button";
 import {
   Dialog as DialogRoot,
   DialogClose as DialogClosePrimitive,
@@ -52,6 +55,7 @@ export function Dialog({
   className,
   showCloseButton = true,
 }: DialogProps) {
+  const labels = useUiLabels();
   const [ownOpen, setOwnOpen] = useState(false);
   const isOpen = open ?? ownOpen;
   const setOpen = (next: boolean) => {
@@ -61,8 +65,11 @@ export function Dialog({
   return (
     <DialogRoot open={isOpen} onOpenChange={setOpen}>
       {trigger && <DialogTrigger render={trigger} />}
+      {/* The vendor's own × has a hard-coded English "Close" for screen
+          readers, so it's switched off and drawn below with the same look
+          and the translated label. */}
       <DialogContent
-        showCloseButton={showCloseButton}
+        showCloseButton={false}
         className={cn("max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg", className)}
       >
         <DialogHeader>
@@ -70,6 +77,17 @@ export function Dialog({
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
         {typeof children === "function" ? children(() => setOpen(false)) : children}
+        {/* Last, as in the vendor's, so opening focuses the body, not the ×. */}
+        {showCloseButton && (
+          <DialogClosePrimitive
+            render={
+              <VendorButton variant="ghost" className="absolute top-2 right-2" size="icon-sm" />
+            }
+          >
+            <XIcon />
+            <span className="sr-only">{labels.close}</span>
+          </DialogClosePrimitive>
+        )}
       </DialogContent>
     </DialogRoot>
   );

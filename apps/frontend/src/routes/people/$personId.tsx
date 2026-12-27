@@ -5,6 +5,7 @@ import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Fragment, useEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useConfigurableOptions } from "../../lib/configurable-options";
 import { usePermissions } from "../../lib/permissions";
 import { usePersonName } from "../../lib/person-name";
 import { usePersonSettings } from "../../lib/person-settings";
@@ -12,7 +13,6 @@ import {
   associationsQuery,
   citationsQuery,
   eventsQuery,
-  listOptionsQuery,
   namesQuery,
   personByIdQuery,
   prefetchPersonPage,
@@ -82,7 +82,7 @@ function PersonDetailRoute() {
   const citationsList = useQuery(citationsQuery(personId));
   const researchNotesList = useQuery(researchNotesQuery(personId));
   const associationsList = useQuery(associationsQuery(personId));
-  const options = useQuery(listOptionsQuery());
+  const options = useConfigurableOptions();
 
   const refresh = async () => {
     await Promise.all([

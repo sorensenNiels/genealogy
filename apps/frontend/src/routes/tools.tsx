@@ -14,7 +14,7 @@ import { LabeledField } from "@genealogy/ui/components/labeled-field";
 import { RemoveButton } from "@genealogy/ui/components/remove-button";
 import { SectionCard } from "@genealogy/ui/components/section-card";
 import { cn } from "@genealogy/ui/lib/utils";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect, useSearch } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import {
@@ -31,11 +31,11 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { toSupportedLanguage } from "../i18n/create-i18n-instance";
+import { useConfigurableOptions } from "../lib/configurable-options";
 import { formatDisplayDate } from "../lib/format-date";
 import { useImmichAvailable } from "../lib/immich-status";
 import { useIsLocalhost } from "../lib/localhost";
 import { usePersonName } from "../lib/person-name";
-import { listOptionsQuery } from "../lib/queries";
 import { createBackup } from "../server/functions/backup.functions";
 import {
   exportGedcom,
@@ -812,7 +812,7 @@ function DataIntegrityPanel() {
   const language = toSupportedLanguage(i18n.language);
   const checkMutation = useMutation({ mutationFn: checkDataIntegrity });
   const report = checkMutation.data;
-  const options = useQuery(listOptionsQuery());
+  const options = useConfigurableOptions();
 
   return (
     <SectionCard title={toolLabels(t)["data-integrity"]}>

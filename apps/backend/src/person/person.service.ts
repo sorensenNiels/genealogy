@@ -3,6 +3,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 
 import {
+  FRIEND_ROLE,
   isBirthParentage,
   nameSearchWords,
   namesMatchSearch,
@@ -272,6 +273,14 @@ export interface TreeResult {
   childrenKnownIds: string[];
   /** When each couple in the tree married — dated unions only, the earliest per couple — for the chart's "⚭ 1874". */
   marriages: TreeMarriage[];
+  /** Friend associations touching anyone in the tree, for the chart's friends badge — see `friendLinksAmong`. */
+  friendLinks: TreeFriendLink[];
+}
+
+/** One `friend` association: recorded on `personId`, naming `associatePersonId` (null for a friend recorded by name only). */
+export interface TreeFriendLink {
+  personId: string;
+  associatePersonId: string | null;
 }
 
 export interface TreeMarriage {
@@ -1511,7 +1520,34 @@ export class PersonService {
       parentsKnownIds: graph.parentsKnownIds,
       childrenKnownIds: graph.childrenKnownIds,
       marriages: await this.marriagesAmong(graph.personIds),
+      friendLinks: await this.friendLinksAmong(graph.personIds),
     } satisfies TreeResult;
+  }
+
+  /**
+   * Every `friend` association with someone in `personIds` on either side —
+   * friendship goes both ways, whichever of the two it was recorded on.
+   * Whole rows rather than ids, because which side is hidden from a viewer
+   * decides whether it counts (see `person.tree`).
+   */
+  private async friendLinksAmong(personIds: string[]): Promise<TreeFriendLink[]> {
+    if (personIds.length === 0) return [];
+    const rows = await this.db
+      .select({
+        personId: associations.personId,
+        associatePersonId: associations.associatePersonId,
+      })
+      .from(associations)
+      .where(
+        and(
+          eq(associations.role, FRIEND_ROLE),
+          or(
+            inArray(associations.personId, personIds),
+            inArray(associations.associatePersonId, personIds),
+          ),
+        ),
+      );
+    return rows;
   }
 
   /** Dated unions with both partners among `personIds`, the earliest per couple. */

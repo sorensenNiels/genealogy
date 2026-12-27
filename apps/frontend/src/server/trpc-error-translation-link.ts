@@ -4,7 +4,7 @@ import type { TRPCLink } from "@trpc/client";
 import { observable } from "@trpc/server/observable";
 
 import { translateBackendError } from "../i18n/backend-errors";
-import type { SupportedLanguage } from "../i18n/create-i18n-instance";
+import { toSupportedLanguage } from "../i18n/create-i18n-instance";
 import { LANGUAGE_COOKIE } from "./functions/profile.functions";
 
 /**
@@ -29,7 +29,7 @@ export function errorTranslationLink(): TRPCLink<AppRouter> {
             observer.next(value);
           },
           error(error) {
-            const language: SupportedLanguage = getCookie(LANGUAGE_COOKIE) === "da" ? "da" : "en";
+            const language = toSupportedLanguage(getCookie(LANGUAGE_COOKIE) ?? "");
             if (typeof error.message === "string") {
               error.message = translateBackendError(error.message, language);
             }

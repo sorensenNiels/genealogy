@@ -25,11 +25,20 @@ worth relying on. Background: "Internationalization" in `TECH_STACK.md`.
    can see from a `BadRequestException` etc. gets its Danish form in
    `apps/frontend/src/i18n/backend-errors.ts` (`EXACT`, or `TEMPLATES`
    for messages with variable parts).
-6. **Not translated**: configurable-option labels (user data), and
-   `packages/ui`'s own default copy (pages pass translated strings in).
+6. **Not translated**: configurable-option labels (user data). Text a
+   `packages/ui` component writes itself goes through `UiLabels`
+   (`packages/ui/src/lib/locale.tsx`), filled from `common.ui.*` in
+   `AppLocale` (`routes/__root.tsx`) — add a field there, never a literal in
+   the component.
 7. Write English the way the rest of the app reads: plain, short, sentence
-   case, no "Please". Danish should read as natural Danish, not
+   case, no "Please". **British spelling** (colour, customise, centre,
+   digitised, afterwards). Danish should read as natural Danish, not
    word-for-word English.
+   - A better-auth error (sign-in, sign-up, password, two-factor) never
+     prints `error.message`: map its `code` in `lib/auth-errors.ts`.
+   - Dates, times and numbers: `localeTag(i18n.language)` from
+     `@genealogy/core`, never `i18n.language` itself — bare `"en"` formats
+     as US English.
 8. After editing, both files must still be valid JSON with identical key sets:
 
    ```bash

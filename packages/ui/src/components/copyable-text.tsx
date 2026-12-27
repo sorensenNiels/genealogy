@@ -2,6 +2,7 @@ import { CheckIcon, CopyIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 
 import { useCopyToClipboard } from "../hooks/use-copy-to-clipboard";
+import { useUiLabels } from "../lib/locale";
 import { cn } from "../lib/utils";
 
 export interface CopyableTextProps extends Omit<ComponentProps<"button">, "onClick" | "children"> {
@@ -15,6 +16,7 @@ export interface CopyableTextProps extends Omit<ComponentProps<"button">, "onCli
  * react-aria-components would earn its keep for, just a click handler.
  */
 export function CopyableText({ value, className, ...props }: CopyableTextProps) {
+  const labels = useUiLabels();
   const { copy, copied } = useCopyToClipboard();
   return (
     <button
@@ -36,7 +38,7 @@ export function CopyableText({ value, className, ...props }: CopyableTextProps) 
           aria-hidden="true"
         />
       )}
-      <span className="sr-only">{copied ? "Copied" : "Copy to clipboard"}</span>
+      <span className="sr-only">{copied ? labels.copied : labels.copy}</span>
     </button>
   );
 }

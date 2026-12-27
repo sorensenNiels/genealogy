@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import type { Language } from "./profile.js";
+
 /**
  * Which dropdown a configurable option belongs to. The set of topics itself
  * is fixed code, not user-configurable — each one is wired to a specific
@@ -27,7 +29,7 @@ export const TOPIC_LABELS: Record<ConfigurableTopic, string> = {
   union_status: "Spouse union statuses",
   parentage: "Parent relationship types",
   research_note_type: "Research note types",
-  association_role: "Witness and godparent roles",
+  association_role: "Roles and relations to other people",
   household_position: "Census household positions",
 };
 
@@ -39,10 +41,31 @@ export const configurableOptionSchema = z.object({
   topic: configurableTopicSchema,
   key: z.string(),
   label: z.string(),
+  /** The Danish label; null shows `label` (English) instead. */
+  labelDa: z.string().nullable(),
   sortOrder: z.number().int(),
   isProtected: z.boolean(),
 });
 export type ConfigurableOption = z.infer<typeof configurableOptionSchema>;
+
+/**
+ * An option's label in the given UI language — the Danish one when there is
+ * one, otherwise `label`, so an option an admin added with only an English
+ * label still shows something in Danish.
+ */
+export function optionLabel(
+  option: { label: string; labelDa?: string | null },
+  language: Language,
+): string {
+  return language === "da" && option.labelDa ? option.labelDa : option.label;
+}
+
+/** Blank means "no Danish label", stored as null so `optionLabel` falls back. */
+const optionalDanishLabelSchema = z
+  .string()
+  .trim()
+  .transform((value) => (value === "" ? null : value))
+  .nullable();
 
 /**
  * `key` doubles as the value stored on every row that references it (an
@@ -62,12 +85,14 @@ export const addConfigurableOptionSchema = z.object({
   topic: configurableTopicSchema,
   key: configurableOptionKeySchema,
   label: z.string().trim().min(1),
+  labelDa: optionalDanishLabelSchema.optional(),
 });
 export type AddConfigurableOption = z.infer<typeof addConfigurableOptionSchema>;
 
 export const updateConfigurableOptionSchema = z.object({
   id: configurableOptionIdSchema,
   label: z.string().trim().min(1).optional(),
+  labelDa: optionalDanishLabelSchema.optional(),
   sortOrder: z.number().int().optional(),
 });
 export type UpdateConfigurableOption = z.infer<typeof updateConfigurableOptionSchema>;

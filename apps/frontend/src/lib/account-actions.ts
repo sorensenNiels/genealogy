@@ -2,7 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
-import type { SupportedLanguage } from "../i18n/create-i18n-instance";
+import { toSupportedLanguage, type SupportedLanguage } from "../i18n/create-i18n-instance";
 import { updateProfile } from "../server/functions/profile.functions";
 import { authClient } from "./auth-client";
 
@@ -28,7 +28,7 @@ export function useLanguageSwitch(): {
 } {
   const { i18n } = useTranslation();
   const updateProfileMutation = useMutation({ mutationFn: updateProfile });
-  const current: SupportedLanguage = i18n.language === "da" ? "da" : "en";
+  const current = toSupportedLanguage(i18n.language);
   return {
     current,
     switchTo: (language) => {

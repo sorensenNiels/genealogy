@@ -226,6 +226,7 @@ describe("treeCard", () => {
       isDirectLine: true,
       canLoadParents: false,
       canLoadChildren: false,
+      friendsLabel: null,
     });
   });
 
@@ -253,6 +254,13 @@ describe("treeCard", () => {
       photoUrl: "/uploads/y.jpg",
       isDeceased: false,
     });
+  });
+
+  it("carries the friends badge's tooltip, and no badge when left out", () => {
+    expect(treeCard(anders, cardOptions({ friendsLabel: "Has friends" })).friendsLabel).toBe(
+      "Has friends",
+    );
+    expect(treeCard(anders, cardOptions()).friendsLabel).toBeNull();
   });
 });
 

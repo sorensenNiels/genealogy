@@ -3,6 +3,7 @@ import { Badge } from "@genealogy/ui/components/badge";
 import { ButtonRadioGroup } from "@genealogy/ui/components/button-radio-group";
 import { DialogFooter } from "@genealogy/ui/components/dialog";
 import { FormDialog } from "@genealogy/ui/components/form-dialog";
+import { IconButton } from "@genealogy/ui/components/icon-button";
 import { Input } from "@genealogy/ui/components/input";
 import { LabeledField } from "@genealogy/ui/components/labeled-field";
 import { MarkdownContent } from "@genealogy/ui/components/markdown-content";
@@ -14,6 +15,7 @@ import { Select } from "@genealogy/ui/components/select";
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
+import { Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -53,9 +55,9 @@ function roleLabel(
 }
 
 /**
- * Witnesses, godparents and other people named in a role on this person's
- * records (GEDCOM's `ASSO`) — see `associationSchema` in packages/core —
- * plus, underneath, the other people's records this person appears in.
+ * Friends, witnesses, godparents and other people linked to this person,
+ * often on one of their records (GEDCOM's `ASSO`) — see `associationSchema`
+ * in packages/core — plus, underneath, the links other people have to them.
  * Add/remove only for now; editing a role means removing and re-adding it.
  */
 export function AssociationsCard({
@@ -144,6 +146,7 @@ export function AssociationsCard({
                     {formatName({
                       given: row.associateGiven ?? "",
                       surname: row.associateSurname ?? "",
+                      redacted: row.associateRedacted,
                     })}
                   </Link>
                 ) : (
@@ -158,6 +161,13 @@ export function AssociationsCard({
               <RemoveButton
                 itemLabel={t("person.associations.thisRole")}
                 onConfirm={() => void remove(row.id)}
+                trigger={
+                  <IconButton
+                    type="button"
+                    label={t("person.associations.remove")}
+                    icon={<Trash2Icon className="size-4 text-destructive" />}
+                  />
+                }
               />
             </div>
             {row.notes && <MarkdownContent className="text-sm">{row.notes}</MarkdownContent>}

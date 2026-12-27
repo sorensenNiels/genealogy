@@ -1,5 +1,6 @@
 import { XIcon } from "lucide-react";
 
+import { useUiLabels } from "../lib/locale";
 import { cn } from "../lib/utils";
 
 export interface FaceBox {
@@ -49,6 +50,7 @@ export function FaceBoxOverlay({
   showBoxes = true,
   className,
 }: FaceBoxOverlayProps) {
+  const labels = useUiLabels();
   return (
     <div className={cn("relative inline-block h-fit w-fit", className)}>
       <img src={src} alt={alt} className="block max-h-[70vh] max-w-full" />
@@ -70,7 +72,7 @@ export function FaceBoxOverlay({
           >
             <button
               type="button"
-              aria-label={box.label ?? "Detected face"}
+              aria-label={box.label ?? labels.detectedFace}
               onClick={() => onBoxPress?.(box.id)}
               className={cn(
                 "absolute inset-0 rounded-sm border-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
@@ -82,7 +84,7 @@ export function FaceBoxOverlay({
                 {box.state === "linked" && onUnlinkPress && (
                   <button
                     type="button"
-                    aria-label={`Unlink ${box.label}`}
+                    aria-label={labels.unlinkFace(box.label)}
                     onClick={() => onUnlinkPress(box.id)}
                     className="-ml-0.5 rounded-sm outline-none hover:text-destructive focus-visible:ring-1 focus-visible:ring-destructive"
                   >

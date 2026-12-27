@@ -3,6 +3,7 @@ import type {
   OverviewPreferences,
   PeopleListPreferences,
   PeopleListPreferencesChange,
+  TwoFactorStatus,
   UpdateProfile,
 } from "@genealogy/core";
 import {
@@ -11,9 +12,16 @@ import {
   parseOverviewPreferences,
   parsePeopleListPreferences,
 } from "@genealogy/core";
-import { userProfiles, type Database, type UserProfileRow } from "@genealogy/db";
+import {
+  account,
+  twoFactor,
+  user,
+  userProfiles,
+  type Database,
+  type UserProfileRow,
+} from "@genealogy/db";
 import { BadRequestException, Inject, Injectable } from "@nestjs/common";
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 
 import { DRIZZLE } from "../database/database.module.js";
 import { MAX_RECENT } from "../overview/overview.service.js";
@@ -53,6 +61,43 @@ export class ProfileService {
       .where(eq(userProfiles.userId, userId))
       .limit(1);
     return row ?? { phoneNumber: null, personId: null, language: null };
+  }
+
+  /**
+   * Read straight from better-auth's tables: the plugin's own endpoints don't
+   * say whether an authenticator app is set up, and `twoFactor` rows are
+   * never returned to the browser.
+   */
+  async getTwoFactorStatus(userId: string): Promise<TwoFactorStatus> {
+    const [[member], [app], [credential]] = await Promise.all([
+      this.db
+        .select({ enabled: user.twoFactorEnabled, role: user.role })
+        .from(user)
+        .where(eq(user.id, userId))
+        .limit(1),
+      this.db
+        .select({ id: twoFactor.id })
+        .from(twoFactor)
+        .where(and(eq(twoFactor.userId, userId), eq(twoFactor.verified, true)))
+        .limit(1),
+      this.db
+        .select({ id: account.id })
+        .from(account)
+        .where(
+          and(
+            eq(account.userId, userId),
+            eq(account.providerId, "credential"),
+            isNotNull(account.password),
+          ),
+        )
+        .limit(1),
+    ]);
+    return {
+      enabled: member?.enabled ?? false,
+      required: member?.role === "admin",
+      authenticatorApp: app !== undefined,
+      hasPassword: credential !== undefined,
+    };
   }
 
   /**

@@ -50,6 +50,8 @@ import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { toSupportedLanguage } from "../i18n/create-i18n-instance";
+import { localizeOptions } from "../lib/configurable-options";
 import { overviewCardLabel } from "../lib/overview-cards";
 import { optionsFor } from "../lib/person-display";
 import { personSettingsQueryKey, usePersonSettingsQuery } from "../lib/person-settings";
@@ -127,7 +129,7 @@ function topicLabels(t: TFunction): Record<ConfigurableTopic, string> {
 }
 
 function SettingsRoute() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const { topic = DEFAULT_TOPIC, section } = Route.useSearch();
   const options = useQuery({ queryKey: LIST_OPTIONS_KEY, queryFn: () => listOptions() });
@@ -214,7 +216,11 @@ function SettingsRoute() {
         ) : section === "peopleList" ? (
           <PeopleListSettingsPanel />
         ) : section === "records" ? (
-          <RecordSettingsPanel options={options.data ?? []} />
+          // Records settings only picks an option, so it gets them labelled
+          // in the UI language; the topic panels edit both labels, raw.
+          <RecordSettingsPanel
+            options={localizeOptions(options.data ?? [], toSupportedLanguage(i18n.language))}
+          />
         ) : section === "appearance" ? (
           <AppearanceSettingsPanel />
         ) : (
@@ -1566,6 +1572,8 @@ function OptionRow({
       <div className="flex items-center justify-between gap-2 text-sm">
         <div>
           <span>{option.label}</span>
+          {/* The Danish label, when it has one — an option without one shows its English label in Danish too. */}
+          {option.labelDa && <span className="ml-2 text-muted-foreground">· {option.labelDa}</span>}
           <span className="ml-2 font-mono text-xs text-muted-foreground">{option.key}</span>
         </div>
         <div className="flex items-center gap-1">
@@ -1637,10 +1645,10 @@ function AddOptionForm({
   const addOptionMutation = useMutation({ mutationFn: addOption });
 
   const form = useForm({
-    defaultValues: { key: "", label: "" },
+    defaultValues: { key: "", label: "", labelDa: "" },
     onSubmit: async ({ value }) => {
       await addOptionMutation.mutateAsync({
-        data: { topic, key: value.key.trim(), label: value.label.trim() },
+        data: { topic, key: value.key.trim(), label: value.label.trim(), labelDa: value.labelDa },
       });
       await onDone();
     },
@@ -1674,6 +1682,15 @@ function AddOptionForm({
           />
         )}
       </form.Field>
+      <form.Field name="labelDa">
+        {(field) => (
+          <Input
+            placeholder={t("settings.labelDaPlaceholder")}
+            value={field.state.value}
+            onChange={(event) => field.handleChange(event.target.value)}
+          />
+        )}
+      </form.Field>
       {addOptionMutation.isError && (
         <p className="text-sm text-destructive">{addOptionMutation.error.message}</p>
       )}
@@ -1697,10 +1714,10 @@ function EditOptionForm({
   const updateOptionMutation = useMutation({ mutationFn: updateOption });
 
   const form = useForm({
-    defaultValues: { label: option.label },
+    defaultValues: { label: option.label, labelDa: option.labelDa ?? "" },
     onSubmit: async ({ value }) => {
       await updateOptionMutation.mutateAsync({
-        data: { id: option.id, label: value.label.trim() },
+        data: { id: option.id, label: value.label.trim(), labelDa: value.labelDa },
       });
       await onDone();
     },
@@ -1719,11 +1736,23 @@ function EditOptionForm({
       <LabeledStatic label={t("settings.keyLabel")} value={option.key} />
       <form.Field name="label">
         {(field) => (
-          <Input
-            placeholder={t("settings.labelOnly")}
-            value={field.state.value}
-            onChange={(event) => field.handleChange(event.target.value)}
-          />
+          <LabeledField label={t("settings.labelEn")}>
+            <Input
+              value={field.state.value}
+              onChange={(event) => field.handleChange(event.target.value)}
+            />
+          </LabeledField>
+        )}
+      </form.Field>
+      <form.Field name="labelDa">
+        {(field) => (
+          <LabeledField label={t("settings.labelDa")}>
+            <Input
+              placeholder={t("settings.labelDaFallback")}
+              value={field.state.value}
+              onChange={(event) => field.handleChange(event.target.value)}
+            />
+          </LabeledField>
         )}
       </form.Field>
       {updateOptionMutation.isError && (

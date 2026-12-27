@@ -12,6 +12,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { toSupportedLanguage } from "../i18n/create-i18n-instance";
+import { useConfigurableOptions } from "../lib/configurable-options";
 import { formatDisplayDate } from "../lib/format-date";
 import { labelFor } from "../lib/person-display";
 import { usePersonName } from "../lib/person-name";
@@ -151,7 +152,7 @@ function HitRow({ hit }: { hit: SearchHit }) {
   const { t, i18n } = useTranslation();
   const { formatName } = usePersonName();
   const language = toSupportedLanguage(i18n.language);
-  const options = useQuery(listOptionsQuery());
+  const options = useConfigurableOptions();
 
   const topic = CONTEXT_TOPIC[hit.kind];
   const context =

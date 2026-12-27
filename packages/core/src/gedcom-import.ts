@@ -666,7 +666,12 @@ export function gedcom7NameType(
 /** An `association_role` key as GEDCOM 7's ASSO.ROLE code, or `OTHER` with a PHRASE. */
 export function gedcom7Role(role: string, label: string): { role: string; phrase: string | null } {
   const code = (
-    { godparent: "GODP", witness: "WITN", officiant: "OFFICIATOR" } as Record<string, string>
+    {
+      godparent: "GODP",
+      witness: "WITN",
+      officiant: "OFFICIATOR",
+      friend: "FRIEND",
+    } as Record<string, string>
   )[role];
   return code ? { role: code, phrase: null } : { role: "OTHER", phrase: label };
 }
@@ -775,6 +780,9 @@ const ROLE_KEYS: Record<string, string[]> = {
   clergy: ["officiant"],
   priest: ["officiant"],
   præst: ["officiant"],
+  friend: ["friend"],
+  ven: ["friend"],
+  veninde: ["friend"],
 };
 
 /** RESN values, most restrictive first — a GEDCOM 7 file can list several ("CONFIDENTIAL, LOCKED"); the field holds one. */

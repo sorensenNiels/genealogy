@@ -57,6 +57,14 @@ const EXACT: Record<string, string> = {
   "That marriage doesn't belong to this person": "Det ægteskab tilhører ikke denne person",
   "Not a GEDCOM file — it doesn't start with a HEAD record":
     "Ikke en GEDCOM-fil — den starter ikke med en HEAD-post",
+  "No such theme": "Intet sådant tema",
+  "Theme not found": "Temaet blev ikke fundet",
+  "No such record": "Ingen sådan post",
+  "Album kind cannot be changed after creation":
+    "Albumtypen kan ikke ændres, når albummet er oprettet",
+  "Physical albums only accept new photos by uploading scans":
+    "Fysiske albums tager kun imod nye fotos som uploadede scanninger",
+  "There is no one in the tree to export yet": "Der er endnu ingen i slægtstræet at eksportere",
 };
 
 const TEMPLATES: { pattern: RegExp; translate: (...groups: string[]) => string }[] = [

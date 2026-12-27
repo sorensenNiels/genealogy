@@ -172,7 +172,7 @@ function NameRow({
               size="icon"
               aria-label={t("person.namesGender.removeAlternateName")}
             >
-              <Trash2Icon className="size-4" />
+              <Trash2Icon className="size-4 text-destructive" />
             </Button>
           }
         />

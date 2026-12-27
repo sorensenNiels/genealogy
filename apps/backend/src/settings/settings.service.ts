@@ -155,6 +155,7 @@ export class SettingsService {
           topic: input.topic,
           key: input.key,
           label: input.label,
+          labelDa: input.labelDa ?? null,
           sortOrder: (maxOrder ?? -1) + 1,
         })
         .returning();
@@ -172,7 +173,7 @@ export class SettingsService {
     }
   }
 
-  /** `key` is immutable once created — only `label`/`sortOrder` are patchable here. */
+  /** `key` is immutable once created — only `label`/`labelDa`/`sortOrder` are patchable here. */
   async updateOption(input: UpdateConfigurableOption): Promise<ConfigurableOptionRow> {
     const { id, ...patch } = input;
     const [row] = await this.db

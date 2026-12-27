@@ -423,6 +423,12 @@ export const user = pgTable("user", {
    * which also puts it on every session's `user` with no extra query.
    */
   role: text("role").notNull().default("viewer"),
+  /**
+   * Set by better-auth's `twoFactor` plugin once the member has confirmed a
+   * second factor (an emailed code or an authenticator app); email/password
+   * sign-in then stops short of a session until a code is entered.
+   */
+  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -485,6 +491,36 @@ export const account = pgTable("account", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * better-auth's `twoFactor` plugin table — table name and field shapes are
+ * the plugin's own, like the core tables above. A row exists only for a
+ * member who has set up an authenticator app: `secret` is the TOTP secret and
+ * `backupCodes` the one-time recovery codes, both encrypted with
+ * BETTER_AUTH_SECRET. `verified` stays false until the first code from the
+ * app is accepted, so an abandoned setup never gates sign-in. Emailed codes
+ * need no row; they live briefly in `verification`.
+ */
+export const twoFactor = pgTable(
+  "twoFactor",
+  {
+    id: text("id").primaryKey(),
+    secret: text("secret").notNull(),
+    backupCodes: text("backup_codes").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    verified: boolean("verified").notNull().default(true),
+    // The plugin's account lockout: consecutive failed codes at sign-in, and
+    // when the resulting 15-minute lock ends.
+    failedVerificationCount: integer("failed_verification_count").notNull().default(0),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  },
+  (table) => [
+    index("two_factor_user_id_idx").on(table.userId),
+    index("two_factor_secret_idx").on(table.secret),
+  ],
+);
+
 export const verification = pgTable(
   "verification",
   {
@@ -506,7 +542,7 @@ export const verification = pgTable(
  *
  * `key` is what referencing rows actually store (`personEvents.eventType`,
  * `citations.confidence`, ...) and is immutable once created; only `label`
- * and `sortOrder` can be edited afterwards, so renaming or reordering an
+ * (with its Danish `labelDa`) and `sortOrder` can be edited afterwards, so renaming or reordering an
  * option never orphans existing data. `isProtected` marks the handful of
  * keys application code branches on directly (event_type's "other",
  * parentage's "birth") — those can be relabeled but never deleted.
@@ -518,6 +554,10 @@ export const configurableOptions = pgTable(
     topic: text("topic").notNull(),
     key: text("key").notNull(),
     label: text("label").notNull(),
+    // The Danish label; null falls back to `label` (English). One column per
+    // UI language rather than a translations table, since there are two —
+    // see "Configurable dropdown options" in TECH_STACK.md.
+    labelDa: text("label_da"),
     sortOrder: integer("sort_order").notNull().default(0),
     isProtected: boolean("is_protected").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -1018,6 +1058,7 @@ export const schema = {
   session,
   account,
   verification,
+  twoFactor,
 };
 
 export type PersonRow = typeof persons.$inferSelect;

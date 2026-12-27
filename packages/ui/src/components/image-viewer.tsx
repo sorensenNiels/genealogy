@@ -1,6 +1,7 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { useUiLabels } from "../lib/locale";
 import { Lightbox, LightboxButton } from "./lightbox";
 
 export interface ImageViewerProps {
@@ -31,17 +32,18 @@ export function ImageViewer({
   footer,
   children,
 }: ImageViewerProps) {
+  const labels = useUiLabels();
   return (
     <Lightbox open={open} onOpenChange={onOpenChange} title={title}>
       <div className="flex items-center gap-3">
         {onPrevious && (
-          <LightboxButton onClick={onPrevious} aria-label="Previous photo">
+          <LightboxButton onClick={onPrevious} aria-label={labels.previousPhoto}>
             <ChevronLeftIcon className="size-5" />
           </LightboxButton>
         )}
         <div className="max-h-[70vh] max-w-[80vw] overflow-auto">{children}</div>
         {onNext && (
-          <LightboxButton onClick={onNext} aria-label="Next photo">
+          <LightboxButton onClick={onNext} aria-label={labels.nextPhoto}>
             <ChevronRightIcon className="size-5" />
           </LightboxButton>
         )}

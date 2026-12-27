@@ -62,7 +62,7 @@ export interface SiteStrings {
 }
 
 const en: SiteStrings = {
-  htmlLang: "en",
+  htmlLang: "en-GB",
   people: "People",
   tree: "Family tree",
   sources: "Sources",

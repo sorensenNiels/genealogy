@@ -1,6 +1,7 @@
 import {
   formatLifespan,
   formatPersonName,
+  localeTag,
   resolveHistoricalDate,
   themeDefinitionSchema,
   themeVariables,
@@ -152,7 +153,7 @@ class SiteContext {
 
   constructor(private readonly data: SiteData) {
     this.strings = SITE_STRINGS[data.language];
-    this.collator = new Intl.Collator(data.language, { sensitivity: "base" });
+    this.collator = new Intl.Collator(localeTag(data.language), { sensitivity: "base" });
     this.peopleById = new Map(data.people.map((person) => [person.id, person]));
     for (const person of data.people) {
       this.vitals.set(person.id, {
@@ -203,7 +204,7 @@ class SiteContext {
   }
 
   private exportedOn(): string {
-    const formatted = new Intl.DateTimeFormat(this.data.language === "da" ? "da-DK" : "en-GB", {
+    const formatted = new Intl.DateTimeFormat(localeTag(this.data.language), {
       dateStyle: "long",
       timeZone: "UTC",
     }).format(new Date(this.data.exportedAt));

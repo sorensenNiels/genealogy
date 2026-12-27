@@ -2,6 +2,7 @@ import { UploadIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, DropZone, FileTrigger, Text } from "react-aria-components";
 
+import { useUiLabels } from "../lib/locale";
 import { cn } from "../lib/utils";
 
 export interface FileDropZoneProps {
@@ -29,9 +30,10 @@ export function FileDropZone({
   allowsMultiple = true,
   maxBytes,
   isDisabled,
-  label = "Drag photos here, or",
+  label,
   className,
 }: FileDropZoneProps) {
+  const labels = useUiLabels();
   const accept = (files: File[]): void => {
     const accepted = maxBytes ? files.filter((file) => file.size <= maxBytes) : files;
     if (accepted.length > 0) {
@@ -59,7 +61,7 @@ export function FileDropZone({
     >
       <UploadIcon className="size-6 text-muted-foreground" aria-hidden="true" />
       <Text slot="label" className="text-sm text-muted-foreground">
-        {label}{" "}
+        {label ?? labels.dropFiles}{" "}
         <FileTrigger
           {...(acceptedFileTypes !== undefined ? { acceptedFileTypes } : {})}
           allowsMultiple={allowsMultiple}
@@ -71,7 +73,7 @@ export function FileDropZone({
               context, which only a press-aware component (RAC's own `Button`,
               not a plain `<span>`) actually picks up. */}
           <Button className="text-primary underline-offset-4 outline-none data-focus-visible:underline data-hovered:underline">
-            browse
+            {labels.browse}
           </Button>
         </FileTrigger>
       </Text>

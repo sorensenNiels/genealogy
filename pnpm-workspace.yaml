@@ -176,6 +176,12 @@ catalog:
   # come along. Checked 2026-10-09: v4.2.1 released 2026-03-17, last commit
   # 2026-09-30, ~31k stars, 113 open issues; MIT — actively maintained.
   jspdf: 4.2.1
+  # QR code for setting up an authenticator app (Profile → Security). Renders
+  # a plain <svg>, so it's SSR-safe. Checked 2026-12-27: v2.2.0 released
+  # 2026-06-09, last push 2026-08, 8 open issues, ~3.5M weekly downloads; its
+  # one encoder dependency, qrcode-generator, released 2025-08. Preferred over
+  # qrcode.react, whose last release was 2024-12.
+  react-qr-code: 2.2.0
   "@types/d3-zoom": 3.0.9
   "@types/d3-selection": 3.0.12
   "@types/d3-transition": 3.0.9

@@ -1,6 +1,6 @@
 import { parseDate } from "@internationalized/date";
 import { CalendarCheckIcon, CalendarIcon, TriangleAlertIcon } from "lucide-react";
-import type { ComponentProps } from "react";
+import { createContext, useContext, type ComponentProps, type ReactNode } from "react";
 
 import { cn } from "../lib/utils";
 import { Button } from "./button";
@@ -28,13 +28,55 @@ function tryParseDate(text: string) {
  */
 export type HistoricalDateQuality = "exact" | "about" | "before" | "after" | "between";
 
-const QUALITY_OPTIONS: SelectOption<HistoricalDateQuality>[] = [
-  { value: "exact", label: "Exact" },
-  { value: "about", label: "About" },
-  { value: "before", label: "Before" },
-  { value: "after", label: "After" },
-  { value: "between", label: "Between" },
-];
+/**
+ * Every piece of text the field shows itself. This package has no i18n of
+ * its own, so the app hands translated labels in once through
+ * `HistoricalDateInputLabelsProvider` rather than every call site threading
+ * a prop through; English is the fallback outside a provider (tests, the
+ * component showcase).
+ */
+export interface HistoricalDateInputLabels {
+  qualities: Record<HistoricalDateQuality, string>;
+  qualityAriaLabel: string;
+  /** Between the start and end inputs when quality is "between". */
+  and: string;
+  startPlaceholder: string;
+  endPlaceholder: string;
+  endAriaLabel: string;
+  pickDate: string;
+  pickEndDate: string;
+}
+
+const ENGLISH_LABELS: HistoricalDateInputLabels = {
+  qualities: {
+    exact: "Exact",
+    about: "About",
+    before: "Before",
+    after: "After",
+    between: "Between",
+  },
+  qualityAriaLabel: "Date quality",
+  and: "and",
+  startPlaceholder: "Start",
+  endPlaceholder: "End",
+  endAriaLabel: "End date",
+  pickDate: "Pick a date",
+  pickEndDate: "Pick an end date",
+};
+
+const QUALITIES: HistoricalDateQuality[] = ["exact", "about", "before", "after", "between"];
+
+const LabelsContext = createContext<HistoricalDateInputLabels>(ENGLISH_LABELS);
+
+export function HistoricalDateInputLabelsProvider({
+  labels,
+  children,
+}: {
+  labels: HistoricalDateInputLabels;
+  children: ReactNode;
+}) {
+  return <LabelsContext.Provider value={labels}>{children}</LabelsContext.Provider>;
+}
 
 export interface HistoricalDatePreview {
   /** The normalized wording to show, or the raw text when it couldn't be read. */
@@ -105,39 +147,46 @@ export function HistoricalDateInput({
   placeholder,
   ...props
 }: HistoricalDateInputProps) {
+  const labels = useContext(LabelsContext);
+  const qualityOptions: SelectOption<HistoricalDateQuality>[] = QUALITIES.map((option) => ({
+    value: option,
+    label: labels.qualities[option],
+  }));
   return (
     <div data-slot="historical-date-input" className={cn("space-y-1", className)}>
       <div className="flex items-center gap-2">
         {quality !== undefined && onQualityChange && (
           <Select
-            aria-label="Date quality"
+            aria-label={labels.qualityAriaLabel}
             value={quality}
             onValueChange={onQualityChange}
-            options={QUALITY_OPTIONS}
+            options={qualityOptions}
           />
         )}
         <Input
           value={value}
           onChange={(event) => onChange(event.target.value)}
           aria-invalid={preview?.status === "unparsed"}
-          placeholder={quality === "between" ? (placeholder ?? "Start") : placeholder}
+          placeholder={
+            quality === "between" ? (placeholder ?? labels.startPlaceholder) : placeholder
+          }
           {...props}
         />
-        <DatePickerButton value={value} onChange={onChange} aria-label="Pick a date" />
+        <DatePickerButton value={value} onChange={onChange} aria-label={labels.pickDate} />
       </div>
       {quality === "between" && onEndChange && (
         <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">and</span>
+          <span className="text-sm text-muted-foreground">{labels.and}</span>
           <Input
             value={endValue ?? ""}
             onChange={(event) => onEndChange(event.target.value)}
-            aria-label="End date"
-            placeholder="End"
+            aria-label={labels.endAriaLabel}
+            placeholder={labels.endPlaceholder}
           />
           <DatePickerButton
             value={endValue ?? ""}
             onChange={onEndChange}
-            aria-label="Pick an end date"
+            aria-label={labels.pickEndDate}
           />
         </div>
       )}

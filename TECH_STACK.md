@@ -693,6 +693,51 @@ Google OAuth credentials (`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`) must be
 created by hand in Google Cloud Console — there is no way to provision these
 programmatically, and `.env.example` documents the redirect URI Google needs.
 
+#### Two-step verification: better-auth's `twoFactor` plugin
+
+Two-step verification is better-auth's own `twoFactor` plugin
+(`better-auth/plugins/two-factor`), not a separate library: it ships with
+the version already in use, keeps its state in better-auth's tables
+(`twoFactor`, plus a `two_factor_enabled` column on `user`) and its
+challenge in a short-lived signed cookie, so nothing new has to be trusted or
+kept up to date. It is opt-in per member, on Profile → Security:
+
+- **Emailed codes** go through the existing mail queue (`MailService`, the
+  `two-factor-code` template, in the member's language). They last 10
+  minutes rather than the plugin's 3, because the queue and the mail
+  provider can both lag. Only a hash is stored, and the mail job holding the
+  plain code is removed from Redis once sent. Email is turned on by
+  sending a code and typing it back, never by a switch, so a member can't
+  lock themselves out with an address that doesn't receive mail. Once 2FA is
+  on, the emailed code is always offered at sign-in, so it doubles as the
+  fallback for a lost phone.
+- **An authenticator app** (TOTP), set up from a QR code drawn by
+  `react-qr-code`, comes with ten one-time backup codes. Until the first code
+  from the app is accepted the setup is `verified = false` and doesn't
+  affect sign-in.
+- Setting up an app, new backup codes and turning 2FA off all need the
+  password (`allowPasswordless` stays off), so a stolen session cookie alone
+  can't remove the second factor.
+- The plugin only intercepts email/password sign-in. "Continue with Google"
+  is left to Google's own 2-Step Verification, and a Google-only member is
+  told so instead of being offered setup.
+- The plugin's protections are used as they come: 5 tries per code, and the
+  account is locked for 15 minutes after 10 wrong codes in a row. Its
+  per-IP rate limit on `/two-factor/*` doesn't do much here yet, because
+  `routes/api/auth/$.ts` doesn't forward the browser's IP to the backend.
+
+**Admins always have emailed codes.** A `hooks.before` middleware in
+`auth.module.ts` switches `twoFactorEnabled` on for an admin just before
+their email/password sign-in runs, and refuses `/two-factor/disable` for an
+admin. It's enforced at sign-in rather than by setting the flag when someone
+becomes admin. That way it also covers the first admin, an admin promoted by
+an invitation or a role change, and anyone created before the rule, with no
+backfill. The switch-on happens before the password is checked, so a failed
+sign-in for an admin's address also turns it on. That's harmless, because on
+is the only state allowed. An admin can add an app as well; a demoted admin
+can turn 2FA off again. The catch: an admin's password sign-in depends on
+mail delivery. Without `SMTP_HOST` the code only reaches the backend log.
+
 ### TanStack across the frontend
 
 Router (file-based, with automatic code splitting via the Vite plugin), Query for
@@ -1127,11 +1172,25 @@ code change + migration for every new value. The topics
 life event types, alternate-name types, citation confidence levels, union
 statuses, parentage types, research-note types and association roles.
 
-Each row is `{ topic, key, label, sortOrder, isProtected }`; `key` is what the
+Each row is `{ topic, key, label, labelDa, sortOrder, isProtected }`; `key` is what the
 data column (plain `text`, never an enum) or the `PARENT_OF` edge's `parentage`
 property actually stores, and is immutable once created — only
-`label`/`sortOrder` can change, so relabeling or reordering an option never
+`label`/`labelDa`/`sortOrder` can change, so relabeling or reordering an option never
 orphans existing data.
+
+**Labels per language, in the table, not i18n.** `label` is English and
+`labelDa` Danish (null falls back to English; `optionLabel` in core picks).
+Options are user data, so their translations live with them and are edited
+in Settings alongside the English label — an i18n key per built-in option
+would leave a renamed or admin-added option untranslatable, and make "is
+this label still the default?" ambiguous. A column per language rather than
+a translations table, because there are two languages. The frontend reads
+options through `useConfigurableOptions()` (`lib/configurable-options.ts`),
+whose `select` swaps `label` for the UI language's, so `labelFor`/
+`optionsFor` and every `option.label` downstream need no language argument;
+Settings reads the raw rows. Labels copied into stored data (a census
+event's position, a merge's "other" event, GEDCOM export phrases) stay
+English, like any other stored text.
 
 Structural fields stay hardcoded on purpose — code branches on their exact
 value in ways a runtime-editable list can't safely support: `citationFactType`
@@ -1423,6 +1482,23 @@ longer connected to the root. Which part of the merged tree is drawn is up to
 the chart type (an ancestor chart simply doesn't walk down); the panel always
 reads the whole merged tree, so a spouse or child the chart leaves out still
 shows there.
+
+**Friends are a badge and a jump, not part of the drawing.** A friend's family
+is a separate tree, joined to this one only by a `friend` association
+(`FRIEND_ROLE`, seeded protected for this reason). Drawing it into the chart
+would need a link type topola doesn't have, and two unrelated families side
+by side read as kin. Instead `person.tree` returns `friendIds` (the people in
+the tree with a friend on either side of the association), their cards get a
+badge, and the side panel lists
+the friends with a button that re-centres the tree on one, the same
+"jump to someone unconnected" path as any other re-centre. The badge follows
+the panel's own data (`association.list`), so it never promises friends the
+panel won't show: none for someone a Viewer sees by name only, and a
+friendship recorded on such a person doesn't count for the other side either.
+`association.list` also marks an associate in the tree who is hidden from the
+viewer (`associateRedacted`) and blanks their name when Settings hides even
+that, so friends, witnesses and godparents read "Living person" like
+everywhere else.
 
 ### Long-running work: BullMQ + a shared Redis
 
@@ -1719,6 +1795,24 @@ is translated _in the frontend layer_.
   files), or Danish users see it in English. `@trpc/server` is a runtime
   `dependency` of `apps/frontend`, not a dev one, because
   `@trpc/server/observable` builds the link.
+- **Formatting always goes through `localeTag()`** (`@genealogy/core`),
+  never the bare language: `Intl`/`toLocale*String` read plain `"en"` as US
+  English ("Dec 27, 2026", "3:04 PM"), and the app's English is British. The
+  same tag goes to react-aria and to `<html lang>`. `toLanguage()` beside it
+  narrows any stored or requested value to `"en" | "da"`.
+- **`packages/ui` has no i18n, so its own text comes in through
+  `LocaleProvider`'s `labels`** (`UiLabels` in `packages/ui/src/lib/locale.tsx`),
+  filled once from the locale files by `AppLocale` in `__root.tsx`; English
+  is the fallback outside a provider (tests, the showcase). A component that
+  needs new built-in text adds a field there rather than a literal. The
+  shadcn `Dialog` primitive's × carries a hard-coded English "Close", so the
+  app-level `Dialog` switches it off and draws its own.
+- **better-auth's errors are translated by code** in
+  `apps/frontend/src/lib/auth-errors.ts`: `/api/auth/*` is a raw proxy, so
+  they never pass the tRPC link above. Our own auth hooks throw `APIError`
+  with a `code` (`NOT_INVITED`, `INVITATION_EMAIL_MISMATCH`,
+  `ADMIN_TWO_FACTOR_REQUIRED`) so they can be matched too; the rate limiter
+  sends no code and is matched on status 429.
 - **Danish free-text date parsing is real parser logic, not translated
   labels.** `packages/core/src/historical-date.ts`'s quality-word regexes
   (`approximate`/`before`/`after`/`between`/`fromTo`) and month-name tables
@@ -1732,14 +1826,10 @@ is translated _in the frontend layer_.
   hooks** (`apps/frontend/src/lib/format-date.ts`), since they're also called
   from non-component call sites like a `@tanstack/react-table` cell renderer in
   `people/index.tsx`, which can't call a hook.
-- **Not translated, deliberately:** `packages/ui`'s own components keep their internal default
-  copy in English (only strings passed in from call sites are translated);
-  configurable-options values (event types, confidence levels, etc.) are
-  never translated, since they're user-authored data via the Settings page,
-  not app strings — the same reasoning as "Configurable dropdown options, not
-  hardcoded enums" above; better-auth's own auth-flow error messages stay
-  English, since that's a separate flow from the tRPC error-translation link;
-  and the dev-only `/dev/components` showcase page is untranslated.
+- **Not translated, deliberately:** configurable-options values (event types, confidence levels, etc.) don't
+  go through i18n — they carry their own English and Danish labels, edited
+  in Settings (see "Configurable dropdown options, not hardcoded enums"
+  above); and the dev-only `/dev/components` showcase page is untranslated.
 
 ### GEDCOM export: 5.5.1 or 7.0, built in one request
 
@@ -1946,7 +2036,7 @@ detection" and "Merging people" below).
     the column. No UI shows repositories yet — that's the "Source library
     page" idea.
   - `ASSO` → the **`associations` table** (`AssociationService`,
-    "Witnesses & godparents" card on the person page): someone named in
+    "Friends, witnesses & godparents" card on the person page): someone named in
     a role on a person's record, tied to one of their events
     (`eventId`), one of their marriages (`unionId` — Danish marriage
     witnesses, forlovere, belong to the union, not to either spouse's
@@ -1954,7 +2044,8 @@ detection" and "Merging people" below).
     a name as written** — church books name far more godparents than
     will ever be added as people; a CHECK constraint enforces exactly
     one. Roles are a configurable topic (`association_role`, seeded
-    godparent/witness/informant/officiant/other) and associations can
+    godparent/witness/informant/officiant/friend/other —
+    friend added in `0052`, exported as GEDCOM 7 `ROLE FRIEND`) and associations can
     be cited (`citations.factType = "association"`). Relational, not a
     graph edge, same "edges stay thin" rule as `unions`. Import maps
     5.5.1 `RELA` text and GEDCOM 7 `ROLE` codes, Danish words included

@@ -8,7 +8,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { authClient } from "../lib/auth-client";
+import { authErrorMessage } from "../lib/auth-errors";
 import { getSignupOpen } from "../server/functions/members.functions";
+import { TwoFactorChallenge } from "./-two-factor-challenge";
 
 export const Route = createFileRoute("/login")({
   // `error` is set by better-auth when a Google sign-in is refused — almost
@@ -24,6 +26,13 @@ function Login() {
   const { error: oauthError } = Route.useSearch();
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [error, setError] = useState<string | null>(oauthError ? t("login.notInvited") : null);
+  // Set once the password is accepted for a member with two-factor on: the
+  // card then asks for the code instead (see -two-factor-challenge.tsx).
+  const [challenge, setChallenge] = useState<{
+    methods: string[];
+    emailSent: boolean;
+    sendError: string | null;
+  } | null>(null);
   // Sign-up is invite-only (an invitation link opens /invite/…); this page
   // offers it only on a brand-new install, to create the first admin.
   const signupOpen = useQuery({
@@ -41,10 +50,24 @@ function Login() {
             ? await authClient.signIn.email({ email: value.email, password: value.password })
             : await authClient.signUp.email(value);
         if (result.error) {
-          // better-auth's own error text — a separate auth flow from the
-          // tRPC error-translation link, so it stays English for now; see
-          // "Internationalization" in docs/FEATURES.md for what's in scope.
-          setError(result.error.message ?? t("login.somethingWentWrong"));
+          // better-auth's errors skip the tRPC error-translation link, so
+          // they're translated by code in lib/auth-errors.ts.
+          setError(authErrorMessage(t, result.error));
+          return;
+        }
+        if ("twoFactorRedirect" in result.data && result.data.twoFactorRedirect) {
+          const methods: string[] =
+            "twoFactorMethods" in result.data && Array.isArray(result.data.twoFactorMethods)
+              ? result.data.twoFactorMethods
+              : [];
+          // Email is the only way in without an app, so send it straight away.
+          const emailOnly = !methods.includes("totp");
+          const sent = emailOnly ? await authClient.twoFactor.sendOtp() : null;
+          setChallenge({
+            methods,
+            emailSent: emailOnly && !sent?.error,
+            sendError: sent?.error ? authErrorMessage(t, sent.error) : null,
+          });
           return;
         }
         await navigate({ to: "/" });
@@ -58,6 +81,29 @@ function Login() {
       }
     },
   });
+
+  if (challenge) {
+    return (
+      <div className="mx-auto max-w-sm">
+        <SectionCard
+          title={t("twoFactor.title")}
+          description={t("twoFactor.description")}
+          contentClassName="space-y-4"
+        >
+          <TwoFactorChallenge
+            methods={challenge.methods}
+            emailSent={challenge.emailSent}
+            sendError={challenge.sendError}
+            onVerified={() => navigate({ to: "/" })}
+            onCancel={() => {
+              setChallenge(null);
+              form.setFieldValue("password", "");
+            }}
+          />
+        </SectionCard>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-sm">

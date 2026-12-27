@@ -2,6 +2,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { XIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
+import { useUiLabels } from "../lib/locale";
 import { cn } from "../lib/utils";
 import {
   Dialog as DialogRoot,
@@ -31,6 +32,7 @@ export interface LightboxProps {
  * clicking a thumbnail elsewhere on the page, not by an adjacent trigger.
  */
 export function Lightbox({ open, onOpenChange, title, className, children }: LightboxProps) {
+  const labels = useUiLabels();
   return (
     <DialogRoot open={open} onOpenChange={onOpenChange}>
       <DialogPortal>
@@ -44,7 +46,7 @@ export function Lightbox({ open, onOpenChange, title, className, children }: Lig
         >
           <div className="flex w-full items-center justify-between gap-3 text-white">
             <DialogTitle className="truncate text-sm font-medium text-white">{title}</DialogTitle>
-            <DialogClose aria-label="Close" className={CONTROL_BUTTON_CLASS}>
+            <DialogClose aria-label={labels.close} className={CONTROL_BUTTON_CLASS}>
               <XIcon className="size-5" />
             </DialogClose>
           </div>

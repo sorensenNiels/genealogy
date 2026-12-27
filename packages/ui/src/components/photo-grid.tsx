@@ -11,6 +11,7 @@ import {
 
 export type { Selection };
 
+import { useUiLabels } from "../lib/locale";
 import { cn } from "../lib/utils";
 import { AriaButton } from "./aria/button";
 import { AriaCheckbox } from "./aria/checkbox";
@@ -61,6 +62,7 @@ export function PhotoGrid<T extends { id: string }>({
   onItemAction,
   className,
 }: PhotoGridProps<T>) {
+  const labels = useUiLabels();
   const list = useListData({ initialItems: items, getKey: (item) => item.id });
 
   // Re-sync whenever the server's own item set changes (upload/remove/delete
@@ -118,14 +120,14 @@ export function PhotoGrid<T extends { id: string }>({
                   variant="ghost"
                   size="icon"
                   className="absolute top-1 right-1 size-6 bg-background/80 backdrop-blur-sm"
-                  aria-label="Drag to reorder"
+                  aria-label={labels.dragToReorder}
                 >
                   <GripVertical className="size-3.5" />
                 </AriaButton>
               )}
               <AriaCheckbox
                 slot="selection"
-                aria-label="Select photo"
+                aria-label={labels.selectPhoto}
                 className="absolute top-1 left-1 rounded bg-background/80 p-0.5 backdrop-blur-sm"
               />
             </>

@@ -36,6 +36,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { toSupportedLanguage, type SupportedLanguage } from "../../i18n/create-i18n-instance";
+import { useConfigurableOptions } from "../../lib/configurable-options";
 import { formatDisplayDate, historicalDateFieldPreview } from "../../lib/format-date";
 import { usePermissions } from "../../lib/permissions";
 import { optionsFor } from "../../lib/person-display";
@@ -47,7 +48,6 @@ import {
   removeRecord,
   saveRecord,
 } from "../../server/functions/records.functions";
-import { listOptions } from "../../server/functions/settings.functions";
 import { createSource, listSources } from "../../server/functions/source.functions";
 
 type DateParts = ReturnType<typeof splitHistoricalDateText>;
@@ -173,7 +173,7 @@ export function RecordEditor({
   const isDirty = JSON.stringify(state) !== JSON.stringify(saved);
 
   const sources = useQuery({ queryKey: ["source", "listSources"], queryFn: () => listSources() });
-  const options = useQuery({ queryKey: ["settings", "listOptions"], queryFn: () => listOptions() });
+  const options = useConfigurableOptions();
   const template = RECORD_TEMPLATES[state.recordType];
   const isCensus = state.recordType === "census";
   const census = isCensus ? findCensus(state.censusKey, settings.customCensuses) : null;
@@ -484,7 +484,7 @@ export function RecordEditor({
                             })
                           }
                         >
-                          <Trash2Icon className="size-3.5" />
+                          <Trash2Icon className="size-3.5 text-destructive" />
                         </Button>
                       </div>
                     )}

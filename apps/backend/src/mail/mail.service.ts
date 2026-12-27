@@ -65,9 +65,14 @@ export class MailService {
     return this.configured;
   }
 
-  /** Enqueues the job; the actual send happens later, off the request, in `MailProcessor`. */
-  async enqueueMail(input: SendMail): Promise<void> {
-    await this.queue.add(SEND_MAIL_JOB, input);
+  /**
+   * Enqueues the job; the actual send happens later, off the request, in
+   * `MailProcessor`. `secret`: the mail carries something that mustn't
+   * outlive the send (a sign-in code), so the finished job, its data
+   * included, is dropped from Redis instead of kept for inspection.
+   */
+  async enqueueMail(input: SendMail, { secret = false }: { secret?: boolean } = {}): Promise<void> {
+    await this.queue.add(SEND_MAIL_JOB, input, secret ? { removeOnComplete: true } : {});
   }
 
   /** Renders `input.template` with `input.context` and hands the result to the transport. Called only by `MailProcessor`. */

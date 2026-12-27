@@ -1,7 +1,7 @@
 import type { OverviewCard } from "@genealogy/core";
 import type { TFunction } from "i18next";
 
-/** The Overview card names — for its "Customize" menu and Settings → Overview. */
+/** The Overview card names — for its "Customise" menu and Settings → Overview. */
 export function overviewCardLabel(card: OverviewCard, t: TFunction): string {
   switch (card) {
     case "yourPlace":

@@ -44,6 +44,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-i18next": "catalog:",
+    "react-qr-code": "catalog:",
     "superjson": "catalog:",
     "zod": "catalog:"
   },

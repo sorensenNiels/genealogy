@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Cropper, { type Area } from "react-easy-crop";
 
+import { useUiLabels } from "../lib/locale";
 import { Button } from "./button";
 import { Dialog, DialogFooter } from "./dialog";
 
@@ -36,6 +37,7 @@ export function ImageCropDialog({
   onBack,
   isSaving = false,
 }: ImageCropDialogProps) {
+  const labels = useUiLabels();
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
@@ -47,7 +49,7 @@ export function ImageCropDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Choose a photo">
+    <Dialog open={open} onOpenChange={onOpenChange} title={labels.choosePhoto}>
       <div className="relative h-80 w-full overflow-hidden rounded-md bg-muted">
         <Cropper
           image={imageSrc}
@@ -72,18 +74,18 @@ export function ImageCropDialog({
           value={zoom}
           onChange={(event) => setZoom(Number(event.target.value))}
           className="flex-1"
-          aria-label="Zoom"
+          aria-label={labels.zoom}
         />
       </label>
 
       <DialogFooter>
         {onBack && (
           <Button variant="outline" disabled={isSaving} onClick={onBack}>
-            Back
+            {labels.back}
           </Button>
         )}
         <Button disabled={isSaving || !croppedAreaPixels} onClick={() => void confirm()}>
-          {isSaving ? "Saving…" : "Use this photo"}
+          {isSaving ? labels.saving : labels.usePhoto}
         </Button>
       </DialogFooter>
     </Dialog>

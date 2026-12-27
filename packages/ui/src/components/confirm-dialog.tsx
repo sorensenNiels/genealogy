@@ -1,5 +1,6 @@
 import { useState, type ReactElement, type ReactNode } from "react";
 
+import { useUiLabels } from "../lib/locale";
 import { Button } from "./button";
 import {
   AlertDialog,
@@ -39,10 +40,11 @@ export function ConfirmDialog({
   open,
   onOpenChange,
   onConfirm,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   destructive = true,
 }: ConfirmDialogProps) {
+  const labels = useUiLabels();
   const [ownOpen, setOwnOpen] = useState(false);
   const isOpen = open ?? ownOpen;
   const setOpen = (next: boolean) => {
@@ -58,7 +60,7 @@ export function ConfirmDialog({
           {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogCancel>{cancelLabel ?? labels.cancel}</AlertDialogCancel>
           <Button
             variant={destructive ? "destructive" : "default"}
             onClick={() => {
@@ -66,7 +68,7 @@ export function ConfirmDialog({
               setOpen(false);
             }}
           >
-            {confirmLabel}
+            {confirmLabel ?? labels.confirm}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
